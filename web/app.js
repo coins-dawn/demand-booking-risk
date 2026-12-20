@@ -3,6 +3,8 @@
 const { Alt, ws } = AltPlan;
 
 const $ = (id) => document.getElementById(id);
+// 公開のたびに変わる版（index.html の app.js?v=… と同じ）。Worker とその中の engine.js にも付ける
+const VER = new URL(document.currentScript.src).search;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const fmt = (t) => `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}`;
 const mins = (sec) => Math.max(0, Math.round(sec / 60));
@@ -878,12 +880,12 @@ const DEFAULT = { O: "291", H: "1121101257900" };
 
 async function main() {
   const get = (p) => fetch(p).then((r) => r.ok ? r.json() : null);
-  const [base, rail, bus, bike, walk, spots, geom] = await Promise.all(["base", "rail", "bus", "bike", "walk", "spots", "geom"].map((f) => get(`data/${f}.json`)));
+  const [base, rail, bus, bike, walk, spots, geom] = await Promise.all(["base", "rail", "bus", "bike", "walk", "spots", "geom"].map((f) => get(`data/${f}.json${VER}`)));
   Object.assign(S, { base, rail, bus, bike, walk, spots, geom });
   HOL = new Set(base.holidays);
   alt = new Alt({ base, rail, bus, bike, walk, spots });
   S.dist = new Engine.District({ districts: { 2: { stops: base.order, drive: base.drive } }, service: base.service }, "2");
-  worker = new Worker("risk.js");
+  worker = new Worker("risk.js" + VER);
   const wx = loadWeather().then(() => { renderScale(); if (!$("sec2").hidden && S.agg) { renderCal(); syncWhen(); } });
   S.O = DEFAULT.O; S.H = DEFAULT.H;
   fillForm();

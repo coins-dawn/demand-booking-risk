@@ -26,6 +26,9 @@ jobs:
       # ここで enablement: true にして自動で作らせようとしたが、
       # 既定のトークンには作る権限が無く "Resource not accessible by integration" で落ちる。
       - uses: actions/configure-pages@v6
+      # 画面の HTML と CSS・JS の版をそろえる（Pages はどれも 10 分ブラウザに残るので、
+      # 古い app.js と新しい index.html が組み合わさると画面がおかしくなる）。?v=dev をコミットの番号にする
+      - run: sed -i "s/?v=dev/?v=${GITHUB_SHA::7}/g" web/*.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web

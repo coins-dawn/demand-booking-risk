@@ -2,9 +2,9 @@
 //   かわまるの乗降実績の 1 日ずつについて、その日の予約をすべて受け付け直した運行表（＝予約が出そろった後）をつくり、
 //   そこへ「乗る停留所 p → 病院の近くの停留所 q、締め切り dl までに着く（dl の 30 分前〜dl）」を差し込めるかを見る。
 //   差し込めなかった日の割合が「取れない率」。到着の時刻ごと・実績の日ごとに 0/1 を返す（集計は画面の側）
-importScripts("engine.js");
+importScripts("engine.js" + self.location.search);   // 画面と同じ版の engine.js
 let D = null, plans = null;
-const ready = fetch("data/base.json").then((r) => r.json()).then((B) => {
+const ready = fetch("data/base.json" + self.location.search).then((r) => r.json()).then((B) => {
   D = new Engine.District({ districts: { 2: { stops: B.order, drive: B.drive } }, service: B.service }, "2");
   plans = B.hist.days.map((d) => D.replay(d.r).plan);
   postMessage({ type: "ready", days: plans.length });
