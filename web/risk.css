@@ -93,4 +93,6 @@ button.tb:hover { outline: 2px solid #868e96; }
 @media (max-width: 900px) {
   .mapwrap { display: block; position: relative; inset: auto; height: 70vh; }
   .cd { height: 44px; }
+  /* 時刻の表は画面の下に重ねる（style.css の後の .pop が absolute に戻してしまうので、ここで固定する） */
+  .pop { position: fixed; z-index: 30; }
 }
