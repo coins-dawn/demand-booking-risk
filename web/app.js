@@ -229,18 +229,31 @@ function setO(id) { S.O = id; reset(); }
 function setH(id) { S.H = id; reset(); }
 // 出発・目的地を変えたら、2 と 3 は出しなおし
 function reset() {
-  $("sec2").hidden = true; $("sec3").hidden = true;
-  S.res = null; S.sel = null;
+  $("sec2").hidden = true; $("sec3").hidden = true; $("sum").hidden = true;
+  S.res = null; S.sel = null; S.preview = null;
   syncForm(); drawRoute(); closePop();
+}
+// かわまるの乗車時間（乗り降りの時間を含む。取れない率の計算と同じ）
+const soloOf = (p, q) => Engine.SVC_P + S.dist.drive(S.dist.ix[p], S.dist.ix[q]);
+// 1 の下の、かわまるで行く経路のまとめ（時刻は 2 で決めるので、ここは乗る長さと歩く道だけ）
+function renderSum() {
+  const R = S.preview, items = routeItems(R).map((x) => x.kind === "node" ? Object.assign({}, x, { arr: null, dep: null }) : x);
+  $("sum").innerHTML = `<div class="tp-row"><div class="sum-h"><span class="ic ic-van"></span>かわまるで行く経路<span class="tp-dur">（約 ${dur(R.arrive - R.leave)}）</span></div>${mapBtn()}</div>
+    ${rtHtml(items).replace('class="rt"', 'class="rt notime"')}`;
+  $("sum").hidden = false;
+  $("sum").querySelector(".map-open").onclick = () => { S.sel = "demand"; if (S.res) markSel(); drawRoute(); openMapView(); };
 }
 async function search() {
   if (!(S.O && S.H)) return;
   $("sec2").hidden = false; $("sec3").hidden = true; S.res = null;
   // 地図: かわまるで行く経路（時刻は仮に 10:00 着）
-  S.sel = "demand"; S.preview = alt.demand(S.O, S.H, 10 * 3600, 0);
+  const X = hospOf(S.H).acc[0][0];
+  S.sel = "demand"; S.preview = alt.demand(S.O, S.H, 10 * 3600, soloOf(S.O, X));
+  renderSum();
+  $("pair").innerHTML = `<span class="ic ic-bus-stop"></span><b>${esc(stopName(S.O))}</b><span class="ar">→</span><span class="ic ic-bus-stop"></span><b>${esc(stopName(X))}</b>`;
   drawRoute(); fitRoute();
   $("cal").innerHTML = ""; renderScale();
-  $("sec2").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("sum").scrollIntoView({ behavior: "smooth", block: "nearest" });
   await computeRisk();
   if (!S.date || dayState(S.date) !== "ok") pickDefaultDate();
   renderCal(); syncWhen();
@@ -289,6 +302,7 @@ function renderScale() {
 function syncWhen() {
   const ok = S.date && S.T != null && dayState(S.date) === "ok" && slotOk(S.date, SLOTS.indexOf(S.T));
   $("go2").disabled = !ok || !S.agg;
+  $("dsel").innerHTML = S.date ? `<b>${md(S.date)}</b>` : `<span class="none">カレンダーでえらぶ</span>`;
   const b = $("time");
   if (S.T == null) { b.textContent = "えらぶ"; b.classList.add("empty"); b.style.removeProperty("--lv"); return; }
   b.classList.remove("empty");
@@ -366,6 +380,7 @@ function earlyRoute(o) {
   if (S.T - t3 >= 60) steps.push({ type: "wait", t0: t3, t1: S.T });
   return { mode: "early", steps, leave: dmStep.t0, arrive: S.T };
 }
+const mapBtn = () => `<button type="button" class="map-open" aria-label="経路を地図で確認"><span class="ic ic-map-search-outline"></span>地図</button>`;
 const riskBadge = (p, big) => { const l = LV[level(p.v)]; return `<span class="risk${big ? " big" : ""}" style="background:${l.c};color:${l.ink}">取れない率 <b>${pct(p.v)}</b></span><span class="risk-lv">${l.t}</span>`; };
 function renderDemand() {
   const { d, risk, dm } = S.res;
@@ -374,11 +389,15 @@ function renderDemand() {
   const f = risk.f.map((x) => `<span class="tag ${x.v > 0 ? "up" : "down"}"><span class="ic ic-${x.ic}"></span>${esc(x.t)} ${x.v > 0 ? "+" : "−"}${Math.abs(Math.round(x.v * 100))}%</span>`).join("");
   $("dm-card").innerHTML = `<div class="risk-row">${riskBadge(risk, true)}</div>
     <div class="tp-row"><div class="tp-time">${fmt(dm.leave)} <span class="ar">→</span> ${fmt(dm.arrive)} <span class="tp-dur">(${dur(dm.arrive - dm.leave)})</span></div>
-      <span class="map-on"><span class="ic ic-map-search-outline"></span>表示中</span></div>
+      <span class="map-on"><span class="ic ic-map-search-outline"></span>表示中</span>${mapBtn()}</div>
     <div class="tp-tags">${book}${f}</div>
     ${rtHtml(routeItems(dm))}`;
   $("dm-card").classList.toggle("sel", S.sel === "demand");
-  $("dm-card").onclick = () => { if (S.sel !== "demand") { S.sel = "demand"; markSel(); drawRoute(); fitRoute(); } };
+  $("dm-card").onclick = (e) => {
+    const open = e.target.closest(".map-open");
+    if (S.sel !== "demand") { S.sel = "demand"; markSel(); drawRoute(); if (!open) fitRoute(); }
+    if (open) openMapView();
+  };
 }
 const NONE = {
   train: { from: "出発地から歩いて 2km 以内に駅がありません", to: "病院から歩いて 2km 以内に駅がありません", time: "この時刻までに着く電車がありません" },
@@ -424,18 +443,22 @@ function renderAlt() {
     }).join("")}</div>` : `<p class="note">病院のまわりに、時間をつぶせる場所が見つかりません。病院で待ちます。</p>`;
     body.innerHTML = `<div class="risk-row">${riskBadge(o.risk)}</div>
       <div class="tp-row"><div class="tp-time">${fmt(r.leave)} <span class="ar">→</span> ${fmt(S.T)} <span class="tp-dur">(${dur(S.T - r.leave)})</span></div>
-        <span class="map-on"><span class="ic ic-map-search-outline"></span>表示中</span></div>
+        <span class="map-on"><span class="ic ic-map-search-outline"></span>表示中</span>${mapBtn()}</div>
       <div class="tp-ttl">${fmt(o.T2)} 着の便を予約して、${dur(S.T - o.T2)} 病院のまわりで過ごす</div>
       ${sub}${rtHtml(routeItems(r))}`;
     body.querySelectorAll(".stab").forEach((b) => b.onclick = (e) => { e.stopPropagation(); S.stay = +b.dataset.i; S.sel = "alt"; renderAlt(); drawRoute(); fitRoute(); });
   } else {
     const extra = k === "cycle" ? `<span class="tag"><span class="ic ic-information-outline"></span>HELLO CYCLING の会員登録が要ります</span>` : "";
     body.innerHTML = `<div class="tp-row"><div class="tp-time">${fmt(o.leave)} <span class="ar">→</span> ${fmt(o.arrive)} <span class="tp-dur">(${dur(o.arrive - o.leave)})</span></div>
-        <span class="map-on"><span class="ic ic-map-search-outline"></span>表示中</span></div>
+        <span class="map-on"><span class="ic ic-map-search-outline"></span>表示中</span>${mapBtn()}</div>
       <div class="tp-tags">${walkTags(o)}${extra}</div>
       ${rtHtml(routeItems(o))}`;
   }
-  body.onclick = () => { if (S.sel !== "alt") { S.sel = "alt"; markSel(); drawRoute(); fitRoute(); } };
+  body.onclick = (e) => {
+    const open = e.target.closest(".map-open");
+    if (S.sel !== "alt") { S.sel = "alt"; markSel(); drawRoute(); if (!open) fitRoute(); }
+    if (open) openMapView();
+  };
 }
 function markSel() {
   $("dm-card").classList.toggle("sel", S.sel === "demand");
@@ -633,13 +656,17 @@ function drawRoute() {
   legend(R);
 }
 function mapPad(p) {
-  if (window.innerWidth <= 900) return 40;
+  if (small()) {   // 上は凡例、下は出典の帯をよける
+    const lg = $("legend"), at = document.querySelector(".maplibregl-ctrl-bottom-right");
+    return { top: lg.offsetTop + lg.offsetHeight + 16, bottom: (at ? at.offsetHeight : 40) + 16, left: 30, right: 56 };
+  }
   const ly = $("layers"), lg = $("legend"), h = $("map").offsetHeight;
   return { top: Math.max(p, ly.offsetTop + ly.offsetHeight + 24), bottom: Math.max(p + 40, h - lg.offsetTop + 24), left: p + 10, right: p + 50 };
 }
 const bbox = (cs) => { const xs = cs.map((c) => c[0]), ys = cs.map((c) => c[1]); return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]; };
-function fitRoute() { if (map && S.coords && S.coords.length) map.fitBounds(bbox(S.coords), { padding: mapPad(60), maxZoom: 16, duration: 700 }); }
+function fitRoute() { if (map && S.coords && S.coords.length && mapShown()) map.fitBounds(bbox(S.coords), { padding: mapPad(60), maxZoom: 16, duration: 700 }); }
 function fitArea() {
+  if (!mapShown()) return;
   const g = S.base.area, ring = g.type === "Polygon" ? g.coordinates[0] : g.coordinates.flatMap((p) => p[0]);
   map.fitBounds(bbox(ring), { padding: mapPad(30), duration: 0 });
 }
@@ -751,6 +778,24 @@ function openPopup(lngLat, html) {
     popup.remove();
   });
 }
+// スマホ: 地図ははじめは出さない。「地図」ボタンで、画面の手前に全面で開く（寄り道提案ナビと同じ）
+const small = () => matchMedia("(max-width: 900px)").matches;
+const mapShown = () => !small() || $("mapwrap").classList.contains("open");
+function openMapView() {
+  if (!small() || $("mapwrap").classList.contains("open")) return;
+  $("mapwrap").classList.add("open");
+  document.body.classList.add("map-open-body");
+  closePop();
+  history.pushState({ mapView: 1 }, "");   // 戻るボタンで閉じられるように
+  if (map) { map.resize(); fitRoute(); }
+}
+function hideMapView() {
+  $("mapwrap").classList.remove("open");
+  document.body.classList.remove("map-open-body");
+  if (popup) popup.remove();
+}
+function closeMapView() { if (history.state && history.state.mapView) history.back(); else hideMapView(); }
+
 async function buildMap() {
   const m = new maplibregl.Map({ container: "map", style: await baseStyle(), center: [139.49, 35.89], zoom: 12.5, attributionControl: false });
   m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
@@ -835,6 +880,7 @@ async function main() {
   Object.assign(S, { base, rail, bus, bike, walk, spots, geom });
   HOL = new Set(base.holidays);
   alt = new Alt({ base, rail, bus, bike, walk, spots });
+  S.dist = new Engine.District({ districts: { 2: { stops: base.order, drive: base.drive } }, service: base.service }, "2");
   worker = new Worker("risk.js");
   const wx = loadWeather().then(() => { renderScale(); if (!$("sec2").hidden && S.agg) { renderCal(); syncWhen(); } });
   S.O = DEFAULT.O; S.H = DEFAULT.H;
@@ -845,6 +891,12 @@ async function main() {
   $("time").onclick = () => $("pop").hidden || $("pop").dataset.kind !== "time" ? openTimePop() : closePop();
   $("go2").onclick = () => results();
   $("pop-close").onclick = closePop;
+  $("map-close").onclick = closeMapView;
+  addEventListener("popstate", () => { if ($("mapwrap").classList.contains("open")) hideMapView(); });
+  matchMedia("(max-width: 900px)").addEventListener("change", (e) => {
+    if (!e.matches && $("mapwrap").classList.contains("open")) closeMapView();
+    if (map) { map.resize(); if (mapShown()) S.coords && S.coords.length ? fitRoute() : fitArea(); }
+  });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
   for (const id of ["stops", "hosps", "stations", "poles", "ports"]) $("ly-" + id).onchange = (e) => map && map.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none");
   map = await buildMap();

@@ -23,7 +23,9 @@
 .cd.hol .dn { text-decoration: underline 2px #c92a2a; text-underline-offset: 2px; }
 .cd.sat .dn { text-decoration: underline 2px #1971c2; text-underline-offset: 2px; }
 button.cd:hover { outline: 2px solid #868e96; outline-offset: -1px; }
-.cd.sel { outline: 3px solid var(--ink) !important; outline-offset: -1px; z-index: 1; }
+/* 選んでいる日: 浮かせて青い輪とチェックの印（色の段階と取り違えないよう、オレンジ系でない色にする） */
+.cd.sel { z-index: 2; transform: scale(1.12); box-shadow: 0 0 0 2px #fff, 0 0 0 5px #1c7ed6, 0 6px 12px rgba(0,0,0,.28); outline: 0 !important; }
+.cd.sel::before { content: ""; position: absolute; left: -8px; top: -8px; width: 18px; height: 18px; border-radius: 50%; background: #1c7ed6 url(icons/check-bold-w.svg) center / 13px no-repeat; box-shadow: 0 0 0 2px #fff; }
 .cd.today::after { content: "今日"; position: absolute; left: 2px; top: 1px; font-size: 8.5px; font-weight: 800; color: var(--brand-dark); }
 .cd.today .dn { visibility: hidden; }
 .cd.past, .cd.blank { border-color: transparent; background: none; color: #ced4da; font-size: 12px; padding-top: 6px; }
@@ -91,8 +93,26 @@ button.tb:hover { outline: 2px solid #868e96; }
 .ic-map-marker { --m: url(icons/map-marker.svg); }
 
 @media (max-width: 900px) {
-  .mapwrap { display: block; position: relative; inset: auto; height: 70vh; }
+  .mapwrap.open #map { bottom: 0; }
+  .mapwrap.open .legend { top: 56px; bottom: auto; }   /* 下は出典の帯があるので、凡例は上の帯の下へ */
   .cd { height: 44px; }
   /* 時刻の表は画面の下に重ねる（style.css の後の .pop が absolute に戻してしまうので、ここで固定する） */
   .pop { position: fixed; z-index: 30; }
 }
+
+/* 1 の下: かわまるで行く経路のまとめ */
+.route-card.sum { margin-top: 10px; cursor: default; }
+.route-card.sum:hover { border-color: var(--line); }
+.sum-h { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; color: var(--ink); }
+.sum-h .ic { width: 18px; height: 18px; color: var(--brand); }
+.sum-h .tp-dur { font-size: 13px; color: var(--sub); font-weight: 700; }
+.rt.notime .rt-node, .rt.notime .rt-seg { grid-template-columns: 4px 30px 1fr; }
+.rt.notime .rt-t { visibility: hidden; }
+/* 2 の上: 取れない率を出している、乗るバス停 → 降りるバス停 */
+.pair { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 13.5px; margin: 0 2px 8px; padding-bottom: 8px; border-bottom: 1px solid #f1f3f5; }
+.pair .ic { width: 16px; height: 16px; color: var(--sub); }
+.pair .ar { color: var(--brand); font-weight: 800; margin: 0 4px; }
+/* 選んでいる日付 */
+.fld-d { margin-bottom: 0; }
+.fld-d .dsel { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ink); padding-left: 2px; }
+.fld-d .dsel .none { font-size: 13px; color: #868e96; }

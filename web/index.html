@@ -27,16 +27,21 @@
     <form id="f1" class="card cond">
       <label class="fld"><span class="sg g"><span class="ic ic-bus-stop"></span></span><span class="lb">出発</span><select id="from" aria-label="出発するかわまるのバス停"></select></label>
       <label class="fld"><span class="sg s"><span class="ic ic-hospital-building"></span></span><span class="lb">病院</span><select id="to" aria-label="行く病院・診療所"></select></label>
-      <button type="submit" id="go1" class="go-btn"><span class="ic ic-magnify"></span>経路検索</button>
+      <button type="submit" id="go1" class="go-btn"><span class="ic ic-map-marker-path"></span>経路の確認</button>
     </form>
+    <div class="route-card sum" id="sum" hidden></div>
 
     <section id="sec2" hidden>
       <h2 class="pane-h step sec-h"><span class="no">2</span>日時の設定</h2>
       <div class="card when">
+        <div class="pair" id="pair"></div>
         <div class="cal-cap"><b>予約の取れない率</b><span id="cal-at"></span></div>
         <div class="calc" id="calc" hidden><span class="spin"></span><span id="calc-t">計算中</span></div>
         <div class="cal2" id="cal"></div>
         <div class="scale" id="scale"></div>
+        <div class="fld-t fld-d">
+          <span class="ic ic-calendar-month-outline"></span><span class="lb">日付</span><span class="dsel" id="dsel"></span>
+        </div>
         <div class="fld-t">
           <span class="ic ic-clock-outline"></span><span class="lb">到着時刻</span>
           <button type="button" id="time" class="pick empty" aria-haspopup="listbox">えらぶ</button>
@@ -61,6 +66,7 @@
   </div>
 
   <main class="mapwrap" id="mapwrap">
+    <div class="map-bar"><b><span class="ic ic-map-search-outline"></span>経路の地図</b><button type="button" id="map-close" aria-label="地図を閉じる"><span class="ic ic-close"></span>閉じる</button></div>
     <div id="map"></div>
     <div class="layers" id="layers">
       <div class="layers-ttl"><span class="ic ic-layers-outline"></span>表示</div>
@@ -74,6 +80,7 @@
   </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="engine.js"></script>
 <script src="alt.js"></script>
 <script src="app.js"></script>
 </body>
