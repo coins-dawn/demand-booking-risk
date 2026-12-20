@@ -25,8 +25,8 @@
 
     <h2 class="pane-h step"><span class="no">1</span>出発・目的地の設定</h2>
     <form id="f1" class="card cond">
-      <label class="fld"><span class="sg g"><span class="ic ic-bus-stop"></span></span><span class="lb">出発</span><select id="from" aria-label="出発するかわまるのバス停"></select></label>
-      <label class="fld"><span class="sg s"><span class="ic ic-hospital-building"></span></span><span class="lb">病院</span><select id="to" aria-label="行く病院・診療所"></select></label>
+      <label class="fld"><span class="sg g"><span class="ic ic-bus-stop"></span></span><span class="lb">出発</span><select id="from" aria-label="出発するかわまるのバス停"></select><button type="button" class="fld-map" data-pick="O" aria-label="地図から出発のバス停をえらぶ"><span class="ic ic-map-search-outline"></span></button></label>
+      <label class="fld"><span class="sg s"><span class="ic ic-hospital-building"></span></span><span class="lb">病院</span><select id="to" aria-label="行く病院・診療所"></select><button type="button" class="fld-map" data-pick="H" aria-label="地図から病院をえらぶ"><span class="ic ic-map-search-outline"></span></button></label>
       <button type="submit" id="go1" class="go-btn"><span class="ic ic-map-marker-path"></span>経路の確認</button>
     </form>
     <div class="route-card sum" id="sum" hidden></div>
@@ -76,7 +76,7 @@
   </div>
 
   <main class="mapwrap" id="mapwrap">
-    <div class="map-bar"><b><span class="ic ic-map-search-outline"></span>経路の地図</b><button type="button" id="map-close" aria-label="地図を閉じる"><span class="ic ic-close"></span>閉じる</button></div>
+    <div class="map-bar"><b><span class="ic ic-map-search-outline"></span><span id="map-ttl">経路の地図</span></b><button type="button" id="map-close" aria-label="地図を閉じる"><span class="ic ic-close"></span>閉じる</button></div>
     <div id="map"></div>
     <div class="layers" id="layers">
       <div class="layers-ttl"><span class="ic ic-layers-outline"></span>表示</div>

@@ -117,3 +117,11 @@ button.tb:hover { outline: 2px solid #868e96; }
 .fld-d { margin-bottom: 0; }
 .fld-d .dsel { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ink); padding-left: 2px; }
 .fld-d .dsel .none { font-size: 13px; color: #868e96; }
+
+/* スマホ: 出発・病院の右の地図ボタン（押すと地図から選ぶ）。PC は地図がいつも出ているので出さない */
+.fld-map { display: none; }
+@media (max-width: 900px) {
+  .cond .fld { grid-template-columns: 22px 30px 1fr 40px; }
+  .fld-map { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 38px; border: 1.5px solid var(--brand); border-radius: 8px; background: #fff; color: var(--brand-dark); padding: 0; }
+  .fld-map .ic { width: 22px; height: 22px; }
+}

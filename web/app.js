@@ -780,23 +780,33 @@ function openPopup(lngLat, html) {
   popup.getElement().querySelectorAll(".pp-btn").forEach((b) => b.onclick = () => {
     if (b.dataset.h) setH(b.dataset.h); else setO(b.dataset.s);
     popup.remove();
+    if (S.pick) closeMapView();   // スマホで地図から選んでいたら、選んだところで地図を閉じる
   });
 }
 // スマホ: 地図ははじめは出さない。「地図」ボタンで、画面の手前に全面で開く（寄り道提案ナビと同じ）
 const small = () => matchMedia("(max-width: 900px)").matches;
 const mapShown = () => !small() || $("mapwrap").classList.contains("open");
-function openMapView() {
+//   pick: "O"（出発のバス停をえらぶ）／"H"（病院をえらぶ）。選ぶものだけを地図に出し、押すと吹き出しから選べる
+function openMapView(pick) {
   if (!small() || $("mapwrap").classList.contains("open")) return;
+  S.pick = pick || null;
   $("mapwrap").classList.add("open");
+  $("mapwrap").classList.toggle("picking", !!S.pick);
+  $("map-ttl").textContent = S.pick === "O" ? "出発のバス停をえらぶ" : S.pick === "H" ? "病院をえらぶ" : "経路の地図";
   document.body.classList.add("map-open-body");
   closePop();
   history.pushState({ mapView: 1 }, "");   // 戻るボタンで閉じられるように
-  if (map) { map.resize(); fitRoute(); }
+  if (!map) return;
+  if (S.pick) for (const id of ["stops", "hosps", "stations", "poles", "ports"]) map.setLayoutProperty(id, "visibility", id === (S.pick === "O" ? "stops" : "hosps") ? "visible" : "none");
+  map.resize();
+  if (S.pick) fitArea(); else fitRoute();
 }
 function hideMapView() {
-  $("mapwrap").classList.remove("open");
+  $("mapwrap").classList.remove("open", "picking");
   document.body.classList.remove("map-open-body");
   if (popup) popup.remove();
+  if (S.pick && map) for (const id of ["stops", "hosps", "stations", "poles", "ports"]) map.setLayoutProperty(id, "visibility", $("ly-" + id).checked ? "visible" : "none");
+  S.pick = null;
 }
 function closeMapView() { if (history.state && history.state.mapView) history.back(); else hideMapView(); }
 
@@ -896,6 +906,7 @@ async function main() {
   $("go2").onclick = () => results();
   $("pop-close").onclick = closePop;
   $("map-close").onclick = closeMapView;
+  document.querySelectorAll(".fld-map").forEach((b) => b.onclick = (e) => { e.preventDefault(); openMapView(b.dataset.pick); });
   addEventListener("popstate", () => { if ($("mapwrap").classList.contains("open")) hideMapView(); });
   matchMedia("(max-width: 900px)").addEventListener("change", (e) => {
     if (!e.matches && $("mapwrap").classList.contains("open")) closeMapView();
