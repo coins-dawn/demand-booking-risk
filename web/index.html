@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>デマンド交通 予約リスク予報</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<!-- ロゴの字（Zen Maru Gothic、ロゴに使う字だけを読み込む） -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap&text=%E3%82%AF%E3%82%B9%E3%83%87%E3%83%89%E3%83%9E%E3%83%AA%E3%83%B3%E4%BA%88%E4%BA%A4%E5%A0%B1%E7%B4%84%E9%80%9A">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="risk.css">
+</head>
+<body>
+<div class="app">
+  <!-- 左端のペイン: 1. 出発・目的地 → 2. 日時（取れない率のカレンダー） → 3. 通院経路 -->
+  <aside class="pane" id="pane">
+    <div class="brand">
+      <h1><a href="./" class="home logo" aria-label="デマンド交通 予約リスク予報"><span class="van"><span class="k">デマンド交通</span><span class="m">予約リスク予報</span><span class="w l"></span><span class="w r"></span></span></a></h1>
+      <div class="brand-links">
+        <a class="about" href="about.html"><span class="ic ic-information-outline"></span>このサービスについて</a>
+      </div>
+    </div>
+
+    <h2 class="pane-h step"><span class="no">1</span>出発・目的地の設定</h2>
+    <form id="f1" class="card cond">
+      <label class="fld"><span class="sg g"><span class="ic ic-bus-stop"></span></span><span class="lb">出発</span><select id="from" aria-label="出発するかわまるのバス停"></select></label>
+      <label class="fld"><span class="sg s"><span class="ic ic-hospital-building"></span></span><span class="lb">病院</span><select id="to" aria-label="行く病院・診療所"></select></label>
+      <button type="submit" id="go1" class="go-btn"><span class="ic ic-magnify"></span>経路検索</button>
+    </form>
+
+    <section id="sec2" hidden>
+      <h2 class="pane-h step sec-h"><span class="no">2</span>日時の設定</h2>
+      <div class="card when">
+        <div class="cal-cap"><b>予約の取れない率</b><span id="cal-at"></span></div>
+        <div class="calc" id="calc" hidden><span class="spin"></span><span id="calc-t">計算中</span></div>
+        <div class="cal2" id="cal"></div>
+        <div class="scale" id="scale"></div>
+        <div class="fld-t">
+          <span class="ic ic-clock-outline"></span><span class="lb">到着時刻</span>
+          <button type="button" id="time" class="pick empty" aria-haspopup="listbox">えらぶ</button>
+        </div>
+        <button type="button" id="go2" class="go-btn" disabled><span class="ic ic-check-circle"></span>結果確認</button>
+      </div>
+    </section>
+
+    <section id="sec3" hidden>
+      <h2 class="pane-h step sec-h"><span class="no">3</span>通院経路を確認</h2>
+      <h3 class="sub-h"><span class="ic ic-van"></span>かわまるで行く</h3>
+      <div class="route-card" id="dm-card"></div>
+      <h3 class="sub-h"><span class="ic ic-swap-horizontal"></span>かわりの手段</h3>
+      <div class="tabs" id="alt-tabs" role="tablist" aria-label="かわりの手段"></div>
+      <div class="tab-body" id="alt-body" role="tabpanel"></div>
+    </section>
+  </aside>
+
+  <div class="pop" id="pop" hidden>
+    <div class="pop-head"><b id="pop-title"></b><button type="button" id="pop-close" aria-label="閉じる"><span class="ic ic-close"></span></button></div>
+    <div id="pop-body"></div>
+  </div>
+
+  <main class="mapwrap" id="mapwrap">
+    <div id="map"></div>
+    <div class="layers" id="layers">
+      <div class="layers-ttl"><span class="ic ic-layers-outline"></span>表示</div>
+      <label><input type="checkbox" id="ly-stops" checked>かわまるのバス停</label>
+      <label><input type="checkbox" id="ly-hosps" checked>病院・診療所</label>
+      <label><input type="checkbox" id="ly-stations" checked>駅</label>
+      <label><input type="checkbox" id="ly-poles">路線バスの停留所</label>
+      <label><input type="checkbox" id="ly-ports">シェアサイクルのポート</label>
+    </div>
+    <div class="legend" id="legend"></div>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="alt.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

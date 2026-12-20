@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>このサービスについて｜デマンド交通 予約リスク予報</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { overflow-y: auto; }
+  .doc { max-width: 760px; margin: 0 auto; padding: 20px 20px 60px; font-size: 15px; line-height: 1.8; }
+  .doc h2 { font-size: 18px; margin: 28px 0 6px; border-left: 4px solid var(--me); padding-left: 8px; }
+  .doc ul { padding-left: 1.3em; margin: 6px 0; }
+  .doc .point { background: #fff4e6; border: 1px solid #ffd8a8; border-radius: 8px; padding: 10px 14px; }
+  .doc .disclaimer { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+  .doc a { color: #1971c2; }
+  .doc table { border-collapse: collapse; font-size: 14px; margin: 6px 0; }
+  .doc th, .doc td { border: 1px solid var(--line); padding: 3px 10px; text-align: left; }
+  .doc th { background: #f8f9fa; font-weight: 700; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 18px; background: #fff1e0; border-bottom: 1px solid #f0dfcc; }
+  .top h1 { font-size: 18px; margin: 0; }
+  .top .about { font-size: 14px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1><a href="./" style="color:var(--brand-dark);text-decoration:none">デマンド交通 予約リスク予報</a></h1>
+  <a class="about" href="index.html">← もどる</a>
+</header>
+<div class="doc">
+  <h2>このサービスについて</h2>
+  <p>埼玉県川越市のデマンドバス「かわまる」（地区2）で病院・診療所へ通う人のための、行きの便の<b>予約が取れない見込み</b>を出す試作です。</p>
+  <ul>
+    <li>病院の予約は 1 週間以上先のことがよくあります。いっぽう、かわまるの予約は<b>乗る日の 7 日前の 0 時から</b>しかできません。
+      病院の予約を入れるときには、かわまるが取れるかどうかがまだ分かりません。</li>
+    <li>そこで、これまでの予約の記録から、その日・その時刻に<b>予約が取れない率</b>を出して、カレンダーに色で出します。</li>
+    <li>取れなかったときの<b>かわりの手段</b>（電車・路線バス・シェアサイクル、取れない率の低い早めの便に乗って病院のまわりで過ごす）も、あわせて出します。</li>
+  </ul>
+
+  <h2>取れない率（予約が出そろった後）</h2>
+  <p class="point">画面に出している取れない率は、<b>ほかの人の予約がすべて出そろった後に予約しようとしたとき</b>の値です。
+    いちばん悪い場合の見込みなので、<b>7 日前の 0 時に予約すれば、これより取りやすくなります</b>（その時点では、ほかの予約がまだ少ないため）。</p>
+  <ul>
+    <li><b>計算のしかた</b>: かわまるの予約の記録（2025年8月〜2026年7月の 359 日）の 1 日ずつについて、その日の予約をすべて配車の計算で受け付け直した運行表（車 1 台）をつくります。
+      そこへ「出発のバス停で乗って、病院にいちばん近いかわまるのバス停で降りる」予約を差し込めるかを計算し、差し込めなかった日の割合を取れない率とします。
+      計算はブラウザの中で行います（数秒かかります）。</li>
+    <li><b>到着時刻</b>: 病院に着く時刻です。かわまるは、降りてから歩いて病院にその時刻に着ける便のうち、30 分前までに着くものをさがします。
+      選べる時刻は、病院の外来受付（なければ診療時間）の 30 分前から受付の終わりまでです。</li>
+    <li><b>曜日</b>: 同じ曜日の日で平均します（祝日は日曜日と同じに扱います）。</li>
+    <li><b>月の傾向</b>: 同じ曜日・同じ時刻の平均から、その月の日がどれだけずれていたかを足します（1 年分の記録なので、去年の同じ月を使います）。</li>
+    <li><b>日の特徴</b>: かわまる 3 地区の平日の記録から、次の特徴が取れない率をどれだけ動かすかを求めて、足し引きします。
+      <table>
+        <tr><th>特徴</th><th>取れない率</th></tr>
+        <tr><td>年金の支給日（偶数月の 15 日、休みならその前の平日）</td><td>＋5 ポイント</td></tr>
+        <tr><td>月初（1〜3 日）</td><td>−4 ポイント</td></tr>
+        <tr><td>昼（9〜15 時）の雨（3mm 以上）</td><td>−5.6 ポイント × 雨の確率</td></tr>
+      </table>
+      雨の日は予約が減り（昼に 3mm 以上降った日は、予約がおよそ 1 割少ない）、取りやすくなります。</li>
+    <li><b>天気予報</b>: 今日から 7 日先までは<b>気象庁</b>の天気予報（埼玉県南部の 6 時間ごとの降水確率のうち、6〜12 時と 12〜18 時の大きい方。その先は週間予報の降水確率）を、
+      8 日先からは <b>Open-Meteo</b> のアンサンブル予報（GFS、31 通り）で 9〜15 時に 3mm 以上降る通りの割合を、雨の確率として使います。
+      雨の確率が 50% 以上の日は、カレンダーに雨のしるしを出します。</li>
+    <li><b>5 段階</b>: 取りやすい（15% 未満）／ふつう（15〜30%）／取りにくい（30〜50%）／とても取りにくい（50〜70%）／ほぼ取れない（70% 以上）。</li>
+    <li>かわまるの運休日（12 月 29 日〜1 月 3 日）と、病院の休診日（医療情報ネットの曜日・第何週・祝日、年末年始）は選べません。</li>
+    <li><b>予約の受付</b>: 選んだ日の 7 日前の 0 時から受け付けます。結果に、予約できるようになる日時を出します。</li>
+  </ul>
+
+  <h2>かわりの手段</h2>
+  <ul>
+    <li><b>電車</b>（東武東上線・JR 川越線）・<b>路線バス</b>（西武バス）: 出発のバス停と病院から、<b>歩いて 2km 以内</b>の駅・停留所を使います。
+      2km 歩かないと乗れないことも大事な情報なので、歩く道のりを出します（1km を超えるところは赤字）。電車は乗り換えも探します。路線バスは乗り換えなしです。
+      東武バスとイーグルバスは入っていません。</li>
+    <li><b>シェアサイクル</b>（HELLO CYCLING）: 出発のバス停と病院のそれぞれ近くのポートのあいだを自転車で行きます。借りる・返すに 2 分ずつみています。
+      使うには会員登録が要ります。空いている自転車の台数は当日のようすによります。</li>
+    <li><b>早めの便</b>: 到着時刻の 3 時間前までで、取れない率が 10 ポイント以上下がる時刻の便に乗ります（1 時間早めるごとに 10 ポイントを足して比べ、いちばん小さい時刻）。
+      病院のまわり（歩いて 600m 以内）で時間をつぶせる場所を、種類ごと（カフェ・スーパー・公園など）にタブで出します。
+      過ごす長さは種類ごとに自然な幅に収め（コンビニ 5〜15 分、スーパー・公園 20〜55 分、カフェ 30〜70 分、図書館・公民館 30〜90 分など）、残りは病院で待ちます。
+      開いている時間（OpenStreetMap に営業時間があればそれ、なければ種類ごとのふつうの時間）の外の場所は出しません。</li>
+    <li>歩く速さは時速 4km、歩く道のりは道路の地図から計算しています。時刻表は下の「利用しているデータ」の時点のものです。</li>
+  </ul>
+
+  <h2>画面の見かた</h2>
+  <ul>
+    <li><b>1 出発・目的地の設定</b>: かわまるのバス停と、行く病院・診療所を選んで「経路検索」を押すと、地図にかわまるの経路を出し、2 が開きます。地図のバス停・病院を押しても選べます。</li>
+    <li><b>2 日時の設定</b>: 今日から 1 か月先までのカレンダーに、取れない率を色と数字で出します（到着時刻を選んでいればその時刻、選んでいなければ受付時間の平均）。
+      日付を選び、「到着時刻」から時刻を選ぶと（時刻ごとの取れない率の表が開きます）、「結果確認」を押せます。</li>
+    <li><b>3 通院経路を確認</b>: 上に、かわまるが取れたときの経路と取れない率、効いている日の特徴を出します。下のタブで、かわりの手段を切り替えます。
+      押した方の経路を地図に出します（「表示中」の札がつきます）。</li>
+  </ul>
+  <p class="disclaimer">取れない率は、これまでの予約の記録をもとにした計算による目安で、<b>実際の予約の受付とは関係ありません</b>。
+    車の走る時間・歩く時間も目安です。お出かけの前に、かわまるの予約センター・各交通機関・病院の最新の情報を確かめてください。</p>
+
+  <h2>利用しているデータ</h2>
+  <ul>
+    <li><b>デマンド交通データ</b>（運行情報 GTFS-Flex・乗降実績）: 「埼玉県川越市 かわまる」、提供 順風路株式会社。
+      <a href="https://ckan.odpt.org/" target="_blank" rel="noopener">公共交通オープンデータセンター</a> で公開、
+      <a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener">CC BY 4.0</a>（2026-09-17 取得）。
+      乗降実績を配車の計算で受け付け直して使っています。</li>
+    <li><b>路線バス</b>（停留所・系統・時刻表）: 西武バス株式会社。公共交通オープンデータセンター、公共交通オープンデータ基本ライセンス（2026-11-21 時点のデータ）。</li>
+    <li><b>電車</b>（駅・列車時刻表）: 東武鉄道株式会社・東日本旅客鉄道株式会社。公共交通オープンデータセンター、公共交通オープンデータチャレンジ限定ライセンス（2026-03-14 改正のダイヤ）。
+      ここで使う 10 駅の時刻だけを使っています。</li>
+    <li><b>シェアサイクル</b>（ポートの場所と台数）: 「HELLO CYCLING」、コンテンツ等の提供者名: OpenStreet株式会社／公共交通オープンデータ協議会。公共交通オープンデータセンター（GBFS）、
+      <a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener">CC BY 4.0</a>・ODC BY 1.0・ODbL 1.0（2026-12-20 取得）。</li>
+    <li><b>病院・診療所</b>（場所・外来受付と診療の時間・休診日・診療科）: 厚生労働省「医療情報ネット」のオープンデータ（2026年6月1日時点）、
+      <a href="https://www.digital.go.jp/resources/open_data/public_data_license_v1.0" target="_blank" rel="noopener">公共データ利用規約（第1.0版）</a>。</li>
+    <li><b>天気予報</b>: <a href="https://www.jma.go.jp/bosai/forecast/" target="_blank" rel="noopener">気象庁</a>の天気予報（画面を開いたときに取得）。
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> のアンサンブル予報（<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener">CC BY 4.0</a>、画面を開いたときに取得）。</li>
+    <li><b>日の特徴の効き目</b>の計算に使った雨の量: 気象庁の過去の気象データ（さいたま・所沢・鳩山の 1 時間ごとの降水量、2025年8月〜2026年7月）を加工して作成。</li>
+    <li><b>地区のエリア</b>: 総務省統計局「国勢調査 2020 小地域（町丁・字等）境界データ」（<a href="https://www.e-stat.go.jp/gis" target="_blank" rel="noopener">e-Stat 統計GIS</a>）を加工して作成。正式な区域の境界ではありません。</li>
+    <li><b>時間をつぶせる場所・道路・線路の形</b>: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>（ODbL）。</li>
+    <li><b>車・歩き・自転車の所要時間と道の形</b>: OpenStreetMap の道路から <a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a> で計算。</li>
+    <li><b>背景地図</b>: <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>（© OpenMapTiles、© OpenStreetMap contributors）。</li>
+    <li><b>アイコン</b>: Material Design Icons（<a href="https://iconify.design/" target="_blank" rel="noopener">Iconify</a> 経由、Apache License 2.0）。</li>
+  </ul>
+  <p class="disclaimer">本アプリケーションが利用する公共交通データは、公共交通オープンデータセンターにおいて提供されるものです。公共交通事業者により提供されたデータを元にしていますが、必ずしも正確・完全なものとは限りません。本アプリケーションの表示内容について、公共交通事業者への直接の問合せは行わないでください。</p>
+</div>
+</body>
+</html>

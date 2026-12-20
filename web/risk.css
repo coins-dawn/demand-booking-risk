@@ -1,0 +1,96 @@
+/* 予約リスク予報で足した部品（土台は寄り道提案ナビの style.css） */
+.brand-links { display: flex; gap: 8px; }
+.pane-h.sec-h { margin: 22px -14px 10px; padding: 18px 16px 0; border-top: 1px solid #f0dfcc; }
+#sec2[hidden], #sec3[hidden], .calc[hidden] { display: none; }
+.cond .fld select.empty { color: #868e96; }
+
+/* 2. 日時: 取れない率のカレンダー */
+.when { padding: 10px 10px 12px; }
+.cal-cap { display: flex; align-items: baseline; gap: 4px; font-size: 13px; margin: 0 2px 6px; }
+.cal-cap b { color: var(--ink); }
+.cal-cap span { color: var(--sub); font-size: 12px; }
+.calc { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--brand-dark); font-weight: 700; margin: 4px 2px 8px; }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid #ffd8a8; border-top-color: var(--brand); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.cal2 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal2 .wd { font-size: 11px; color: var(--sub); text-align: center; padding-bottom: 2px; }
+.cal2 .wd.we { color: #c92a2a; }
+.cd { position: relative; height: 46px; border: 1px solid rgba(0,0,0,.06); border-radius: 7px; padding: 3px 0 0; background: #fff; color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; font-variant-numeric: tabular-nums; }
+.cd .dn { font-size: 12.5px; font-weight: 700; line-height: 1.2; }
+.cd .pc { font-size: 11px; font-weight: 700; opacity: .92; }
+.cd .rn { position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; opacity: .85; }
+.cd.hol .dn { text-decoration: underline 2px #c92a2a; text-underline-offset: 2px; }
+.cd.sat .dn { text-decoration: underline 2px #1971c2; text-underline-offset: 2px; }
+button.cd:hover { outline: 2px solid #868e96; outline-offset: -1px; }
+.cd.sel { outline: 3px solid var(--ink) !important; outline-offset: -1px; z-index: 1; }
+.cd.today::after { content: "今日"; position: absolute; left: 2px; top: 1px; font-size: 8.5px; font-weight: 800; color: var(--brand-dark); }
+.cd.today .dn { visibility: hidden; }
+.cd.past, .cd.blank { border-color: transparent; background: none; color: #ced4da; font-size: 12px; padding-top: 6px; }
+.cd.blank { visibility: hidden; }
+.cd.off { background: repeating-linear-gradient(135deg, #f1f3f5 0 4px, #fff 4px 8px); color: #adb5bd; }
+.cd.off small { font-size: 10px; font-weight: 700; color: #c92a2a; }
+.when .scale { margin: 8px 2px 4px; }
+.scale .wxs { display: inline-flex; align-items: center; gap: 2px; }
+.scale .wxs .ic { width: 13px; height: 13px; }
+/* 到着時刻（押すと、時刻ごとの取れない率の表が開く） */
+.fld-t { display: grid; grid-template-columns: 22px 62px 1fr; align-items: center; gap: 6px; margin: 12px 0 4px; font-size: 13px; color: var(--sub); }
+.fld-t > .ic { width: 20px; height: 20px; justify-self: center; color: #868e96; }
+.fld-t .lb { font-weight: 700; }
+.fld-t .pick { margin: 0; gap: 8px; justify-content: flex-start; }
+.fld-t .pick::after { margin-left: auto; }
+.pick .pv { font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 99px; border: 1px solid rgba(0,0,0,.08); }
+.tgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.tb { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 6px 0 5px; border: 1px solid rgba(0,0,0,.08); border-radius: 7px; font-variant-numeric: tabular-nums; }
+.tb b { font-size: 14px; } .tb small { font-size: 11px; font-weight: 700; }
+button.tb:hover { outline: 2px solid #868e96; }
+.tb.sel { outline: 3px solid var(--brand-dark); outline-offset: -1px; }
+.tb.off { background: #f8f9fa; color: #adb5bd; }
+.pop .scale { margin-top: 10px; }
+
+/* 3. 通院経路 */
+.risk-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.risk { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; border: 1px solid rgba(0,0,0,.08); }
+.risk b { font-size: 18px; }
+.risk.big { font-size: 14px; padding: 4px 14px; }
+.risk.big b { font-size: 24px; }
+.risk-lv { font-size: 13px; font-weight: 800; color: var(--ink); }
+.tp-tags .tag.lock { background: #fff4e6; color: var(--brand-dark); }
+.tp-tags .tag.up { background: #fff0f0; color: #c92a2a; }
+.tp-tags .tag.down { background: #e7f5ff; color: #1864ab; }
+.tp-tags .tag.risk { background: #fff4e0; color: #9c4a00; }
+.tab.none { opacity: .55; }
+.tab.none .t2 { font-weight: 700; }
+.none-card { display: flex; gap: 8px; font-size: 13.5px; line-height: 1.6; padding: 4px 2px; }
+.none-card .ic { width: 20px; height: 20px; color: #868e96; margin-top: 1px; }
+.none-card .note { margin: 2px 0 0; font-size: 12px; color: var(--sub); }
+.tab-body .note { font-size: 12px; color: var(--sub); margin: 6px 0; }
+/* 早めの便: 時間をつぶす場所のタブ */
+.stabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 8px 0 2px; }
+.stab { display: inline-flex; align-items: center; gap: 3px; padding: 4px 9px 4px 6px; border: 1.5px solid #dee2e6; border-radius: 99px; background: #fff; font-size: 12px; font-weight: 700; color: var(--ink); }
+.stab .ic { width: 15px; height: 15px; color: var(--g); }
+.stab small { font-size: 11px; color: var(--sub); font-weight: 600; }
+.stab.on { border-color: var(--g); background: var(--g); color: #fff; }
+.stab.on .ic, .stab.on small { color: #fff; }
+.rt-dist { margin-left: 8px; font-weight: 700; color: var(--ink); }
+.rt-dist.far { color: #c92a2a; }
+.rt-node .dot.stop { border-color: #495057; }
+/* 凡例の線 */
+.sw.ride { width: 26px; height: 7px; border-radius: 4px; background: var(--c); box-shadow: 0 0 0 2px #fff, 0 0 0 3px #ced4da; margin-right: 8px; animation: none; }
+.sw.walk { animation: none; }
+
+.ic-bus { --m: url(icons/bus.svg); }
+.ic-bicycle { --m: url(icons/bicycle.svg); }
+.ic-weather-rainy { --m: url(icons/weather-rainy.svg); }
+.ic-calendar-clock { --m: url(icons/calendar-clock.svg); }
+.ic-calendar-lock-outline { --m: url(icons/calendar-lock-outline.svg); }
+.ic-alert-circle-outline { --m: url(icons/alert-circle-outline.svg); }
+.ic-swap-horizontal { --m: url(icons/swap-horizontal.svg); }
+.ic-clock-check-outline { --m: url(icons/clock-check-outline.svg); }
+.ic-check-circle { --m: url(icons/check-circle.svg); }
+.ic-map-marker { --m: url(icons/map-marker.svg); }
+
+@media (max-width: 900px) {
+  .mapwrap { display: block; position: relative; inset: auto; height: 70vh; }
+  .cd { height: 44px; }
+}
