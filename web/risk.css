@@ -1,7 +1,8 @@
 /* 予約リスク予報で足した部品（土台は寄り道提案ナビの style.css） */
 .brand-links { display: flex; gap: 8px; }
 .pane-h.sec-h { margin: 22px -14px 10px; padding: 18px 16px 0; border-top: 1px solid #f0dfcc; }
-#sec2[hidden], #sec3[hidden], .calc[hidden] { display: none; }
+#sec2[hidden], #sec3[hidden], .calc[hidden], .empty-res[hidden] { display: none; }
+.empty-res { padding: 14px 18px 6px; }
 .cond .fld select.empty { color: #868e96; }
 
 /* 2. 日時: 取れない率のカレンダー */

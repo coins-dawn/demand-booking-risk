@@ -228,8 +228,10 @@ function syncForm() {
 function setO(id) { S.O = id; reset(); }
 function setH(id) { S.H = id; reset(); }
 // 出発・目的地を変えたら、2 と 3 は出しなおし
+// 2・3 の中身を出す／まだなら「ここに〜が表示されます」を出す
+function show(n, on) { $("sec" + n).hidden = !on; $("e" + n).hidden = on; }
 function reset() {
-  $("sec2").hidden = true; $("sec3").hidden = true; $("sum").hidden = true;
+  show(2, false); show(3, false); $("sum").hidden = true;
   S.res = null; S.sel = null; S.preview = null;
   syncForm(); drawRoute(); closePop();
 }
@@ -245,7 +247,7 @@ function renderSum() {
 }
 async function search() {
   if (!(S.O && S.H)) return;
-  $("sec2").hidden = false; $("sec3").hidden = true; S.res = null;
+  show(2, true); show(3, false); S.res = null;
   // 地図: かわまるで行く経路（時刻は仮に 10:00 着）
   const X = hospOf(S.H).acc[0][0];
   S.sel = "demand"; S.preview = alt.demand(S.O, S.H, 10 * 3600, soloOf(S.O, X));
@@ -348,9 +350,9 @@ function results() {
   S.sel = "demand";
   S.tab = ["train", "bus", "cycle", "early"].find((k) => !opts[k].none) || "train";
   S.stay = 0;
-  $("sec3").hidden = false;
+  show(3, true);
   renderDemand(); renderTabs(); drawRoute(); fitRoute();
-  $("sec3").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("h3").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 // 早めの便: 3 時間前までの到着のうち、取れない率が 10 ポイント以上下がる時刻。
 //   待つ長さとのかねあいで選ぶ（1 時間早めるごとに 10 ポイントを足して、いちばん小さいもの）
