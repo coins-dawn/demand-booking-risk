@@ -140,3 +140,5 @@ button.tb:hover { outline: 2px solid #868e96; }
   .map-hint .pc { display: none; } .map-hint .sp { display: inline; } .map-hint .ic.sp { display: inline-block; }
   .mapwrap.open.picking .legend { display: none; }
 }
+.pp-pt .pp-name { font-size: 15px; }
+.pp-pt .pp-btn .ic { margin-right: 4px; }

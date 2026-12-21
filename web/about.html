@@ -80,7 +80,7 @@
   <h2>画面の見かた</h2>
   <ul>
     <li><b>1 出発・目的地の設定</b>: 出発（かわまるのバス停、または地図で置いた地点）と、行く病院・診療所を選んで「経路の確認」を押すと、すぐ下にかわまるの経路のまとめを出し（スマホは「地図」で地図を開きます）、2 が開きます。地図のバス停・病院を押しても選べます。<br>
-      地区2 の中なら、地図を<b>右クリック（スマホは長押し）</b>して出発地点を置けます。その地点から<b>歩いていちばん近いかわまるのバス停</b>で乗るとして、取れない率はそのバス停から計算します。
+      地区2 の中なら、地図を<b>右クリック（スマホは長押し）</b>すると、その地点の住所（いちばん近い番地）を吹き出しに出し、「出発地に登録する」で出発にできます。その地点から<b>歩いていちばん近いかわまるのバス停</b>で乗るとして、取れない率はそのバス停から計算します。
       駅・路線バスの停留所・シェアサイクルのポートまで歩く道も、その地点から計算します（計算はお使いの端末の中だけで行い、地点はどこへも送りません）。</li>
     <li><b>2 日時の設定</b>: 今日から 1 か月先までのカレンダーに、取れない率を色と数字で出します（到着時刻を選んでいればその時刻、選んでいなければ受付時間の平均）。
       日付を選び、「到着時刻」から時刻を選ぶと（時刻ごとの取れない率の表が開きます）、「結果確認」を押せます。</li>
@@ -110,6 +110,7 @@
     <li><b>時間をつぶせる場所・道路・線路の形</b>: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>（ODbL）。</li>
     <li><b>車・歩き・自転車の所要時間と道の形</b>: OpenStreetMap の道路から <a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a> で計算。</li>
     <li><b>地図で置いた地点から歩く道</b>: OpenStreetMap の歩ける道から作ったデータ（<a href="data/foot.json">foot.json</a>、<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>）で、端末の中で計算。</li>
+    <li><b>地図で置いた地点の住所</b>: 街区レベル位置参照情報 国土交通省（2025年版、11201-24.0a.zip。地区2 のまわりの代表点を取り出して加工、<a href="data/addr.json">addr.json</a>）。いちばん近い番地の代表点を「〜付近」として出します。</li>
     <li><b>背景地図</b>: <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>（© OpenMapTiles、© OpenStreetMap contributors）。</li>
     <li><b>アイコン</b>: Material Design Icons（<a href="https://iconify.design/" target="_blank" rel="noopener">Iconify</a> 経由、Apache License 2.0）。</li>
   </ul>

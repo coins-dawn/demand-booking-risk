@@ -216,7 +216,7 @@ function computeRisk() {
 const stopName = (id) => (S.base.stops[id] || [id])[0];
 function fillForm() {
   const stops = Object.keys(S.base.stops).sort((a, b) => stopName(a).localeCompare(stopName(b), "ja"));
-  $("from").innerHTML = `<option value="">バス停をえらぶ</option>` + (S.pt ? `<option value="x">${PT_NAME}</option>` : "") +
+  $("from").innerHTML = `<option value="">バス停をえらぶ</option>` + (S.pt ? `<option value="x">${esc(S.ptName)}</option>` : "") +
     `<optgroup label="かわまるのバス停">` + stops.map((s) => `<option value="${s}">${esc(stopName(s))}</option>`).join("") + `</optgroup>`;
   const hs = S.base.hosp.slice().sort((a, b) => a.name.replace(/^医療法人\S*\s+/, "").localeCompare(b.name.replace(/^医療法人\S*\s+/, ""), "ja"));
   $("to").innerHTML = `<option value="">病院・診療所をえらぶ</option>` + hs.map((h) => `<option value="${h.id}">${esc(h.name)}</option>`).join("");
@@ -235,7 +235,20 @@ function setO(id) {
   reset();
 }
 // ------------------------------------------------------------------ 地図で置いた地点（出発）
-const PT_NAME = "地図で選んだ地点";
+const PT_KIND = "地図で選んだ地点";
+// 住所: 位置参照情報（街区レベル）の、いちばん近い番地の代表点。250m より遠ければ大字・丁目名だけ
+function addrOf(lon, lat) {
+  const A = S.addr;
+  if (!A) return PT_KIND;
+  const kx = Math.cos(lat * Math.PI / 180);
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < A.lon.length; i++) {
+    const dx = (A.lon[i] - lon) * kx, dy = A.lat[i] - lat, d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = i; }
+  }
+  const m = Math.sqrt(bd) * 111320, name = A.n[A.i[best]];
+  return "川越市" + name + (m <= 250 ? A.c[best] + (A.h[best] ? "番" : "") : "") + "付近";
+}
 const okey = () => S.useX ? "x" : "s" + S.O;          // かわりの手段の出発の鍵
 const dmRoute = (T, solo) => alt.demand(S.O, S.H, T, solo, S.useX ? S.xm : null);   // かわまる（地点からなら、乗るバス停まで歩く）
 function inArea(lon, lat) {
@@ -251,12 +264,19 @@ function inArea(lon, lat) {
 }
 // 地点から歩く道を計算して、乗るバス停（歩いていちばん近い）と、歩いて行ける駅・バス停・ポートを決める
 function computeX() {
-  if (!S.foot || !S.pt) return false;
-  const R = S.foot.from(S.pt[0], S.pt[1], 2600);
-  if (!R) return false;
+  const X = S.pt && nearOf(S.pt);
+  if (!X) return false;
+  alt.setX(X.near);
+  Object.assign(S, { O: X.O, xm: X.xm, xl: X.xl, useX: true });
+  return true;
+}
+function nearOf(p) {
+  if (!S.foot) return null;
+  const R = S.foot.from(p[0], p[1], 2600);
+  if (!R) return null;
   let best = null;
   for (const id of Object.keys(S.base.stops)) { const r = R.to("s" + id, pos("s" + id)); if (r && (!best || r.m < best.r.m)) best = { id, r }; }
-  if (!best) return false;
+  if (!best) return null;
   const near = { r: [], b: [], c: [] }, xl = { ["s" + best.id]: best.r };
   S.rail.stations.forEach((_, i) => { const r = R.to("r" + i, pos("r" + i)); if (r && r.m <= 2000) { near.r.push([i, Math.round(r.m)]); xl["r" + i] = r; } });
   // 路線バス: 系統ごとに、いちばん近いバス停（2km 以内）
@@ -268,26 +288,24 @@ function computeX() {
   // シェアサイクル: 近いポート 2 つ
   S.bike.ports.map((_, i) => [i, R.to("c" + i, pos("c" + i))]).filter(([, r]) => r).sort((a, b) => a[1].m - b[1].m).slice(0, 2)
     .forEach(([i, r]) => { near.c.push([i, Math.round(r.m)]); xl["c" + i] = r; });
-  alt.setX(near);
-  Object.assign(S, { O: best.id, xm: Math.round(best.r.m), xl, useX: true });
-  return true;
+  return { near, xl, O: best.id, xm: Math.round(best.r.m) };
 }
-// 右クリック（PC）・長押し（スマホ）で置いた地点を出発に
+// 右クリック（PC）・長押し（スマホ）で置いた地点: 吹き出しに住所を出し、「出発地に登録する」で出発にする
 function placePoint(lon, lat) {
   if (!inArea(lon, lat)) {
     openPopup([lon, lat], `<div class="pp"><div class="pp-name">かわまる 地区2 の外です</div><div class="pp-row">地区2 の中に置いてください</div></div>`);
     return;
   }
-  const keep = S.pt;
-  S.pt = [lon, lat];
-  if (!computeX()) {
-    S.pt = keep;
+  const X = nearOf([lon, lat]), name = addrOf(lon, lat);
+  if (!X) {
     openPopup([lon, lat], `<div class="pp"><div class="pp-name">近くに歩ける道が見つかりません</div></div>`);
     return;
   }
-  if (popup) popup.remove();
-  fillForm(); reset();
-  if (S.pick) closeMapView();
+  openPopup([lon, lat], `<div class="pp pp-pt"><div class="pp-kind">${PT_KIND}</div><div class="pp-name">${esc(name)}</div>
+    <div class="pp-row"><span class="ic ic-walk"></span>${esc(stopName(X.O))} まで 徒歩 ${Math.max(1, mins(ws(X.xm)))}分 ${km(X.xm)}</div>
+    <div class="pp-src">住所: 街区レベル位置参照情報 国土交通省（いちばん近い番地）</div>
+    <button type="button" class="pp-btn go" data-x="1"><span class="ic ic-home-variant"></span>出発地に登録する</button></div>`, { cand: [lon, lat],
+    onX: () => { S.pt = [lon, lat]; S.ptName = name; alt.setX(X.near); Object.assign(S, { O: X.O, xm: X.xm, xl: X.xl, useX: true }); fillForm(); reset(); } });
 }
 function setH(id) { S.H = id; reset(); }
 // 出発・目的地を変えたら、2 と 3 は出しなおし
@@ -542,7 +560,7 @@ function shownRoute() {
 function placeName(k) {
   const i = k.slice(1);
   switch (k[0]) {
-    case "x": return PT_NAME;
+    case "x": return S.ptName;
     case "s": return stopName(i);
     case "h": return hospOf(i).name;
     case "r": return S.rail.stations[+i].name;
@@ -718,7 +736,7 @@ function drawRoute() {
       if (s.type === "demand" && S.useX) at("s" + s.a, "pt-demand");
     }
   }
-  if (S.useX) marks.push(pt(S.pt, { icon: "pin-pt", label: PT_NAME }));
+  if (S.useX) marks.push(pt(S.pt, { icon: "pin-pt", label: S.ptName }));
   else if (S.O) marks.push(pt(pos("s" + S.O), { icon: "pin-home", label: stopName(S.O) }));
   if (S.H) marks.push(pt(pos("h" + S.H), { icon: "pin-hosp", label: hospOf(S.H).name }));
   S.coords = F.flatMap((f) => f.geometry.coordinates).concat(marks.map((m) => m.geometry.coordinates));
@@ -841,15 +859,24 @@ function hospPopup(H) {
     <div class="pp-src">出典: 医療情報ネット（${S.base.med_asof}時点）</div>
     <button type="button" class="pp-btn go" data-h="${H.id}">目的地にする</button></div>`;
 }
-function openPopup(lngLat, html) {
+//   opt.cand: まだ登録していない地点（仮の印を出す）。opt.onX: 「出発地に登録する」を押したとき
+function openPopup(lngLat, html, opt = {}) {
   if (popup) popup.remove();
-  popup = new maplibregl.Popup({ maxWidth: "300px", offset: 14 }).setLngLat(lngLat).setHTML(html).addTo(map);
-  popup.getElement().querySelectorAll(".pp-btn").forEach((b) => b.onclick = () => {
-    if (b.dataset.h) setH(b.dataset.h); else setO(b.dataset.s);
-    popup.remove();
+  // 長押しの指を離したときの click で、開いたばかりの吹き出しが閉じないように、閉じるのは自分でする
+  const at = Date.now();
+  const p = popup = new maplibregl.Popup({ maxWidth: "300px", offset: opt.cand ? [0, -30] : 14, closeOnClick: false }).setLngLat(lngLat).setHTML(html).addTo(map);
+  const off = () => { if (!justHeld() && Date.now() - at > 300) p.remove(); };
+  map.on("click", off);
+  setCand(opt.cand || null);
+  p.on("close", () => { map.off("click", off); if (popup === p) { popup = null; setCand(null); } });
+  p.getElement().querySelectorAll(".pp-btn").forEach((b) => b.onclick = () => {
+    if (b.dataset.x) opt.onX(); else if (b.dataset.h) setH(b.dataset.h); else setO(b.dataset.s);
+    p.remove();
     if (S.pick) closeMapView();   // スマホで地図から選んでいたら、選んだところで地図を閉じる
   });
 }
+// 登録前の地点の仮の印
+function setCand(c) { if (map && map.getSource("cand")) map.getSource("cand").setData(fc(c ? [pt(c, {})] : [])); }
 // スマホ: 地図ははじめは出さない。「地図」ボタンで、画面の手前に全面で開く（寄り道提案ナビと同じ）
 const small = () => matchMedia("(max-width: 900px)").matches;
 const mapShown = () => !small() || $("mapwrap").classList.contains("open");
@@ -878,21 +905,24 @@ function hideMapView() {
 }
 function closeMapView() { if (history.state && history.state.mapView) history.back(); else hideMapView(); }
 
+let HELD = 0;
+const justHeld = () => Date.now() - HELD < 500;   // 長押しの指を離した直後の click は、バス停などを押したことにしない
 // PC は右クリック、スマホは長押し（MapLibre に長押しはないので、指が 0.55 秒動かなければ）。Android は長押しで contextmenu も来るので 1 回にまとめる
 function pressHold(m, fn) {
   const el = m.getCanvasContainer();
-  let tm = null, p0 = null, last = 0;
+  let tm = null, p0 = null, last = 0, held = false;
   const cancel = () => { clearTimeout(tm); tm = null; };
-  const fire = (lng, lat) => { if (Date.now() - last < 1000) return; last = Date.now(); fn(lng, lat); };
+  const fire = (lng, lat) => { if (Date.now() - last < 1000) return; last = HELD = Date.now(); fn(lng, lat); };
   const xy = (t) => { const r = el.getBoundingClientRect(); return [t.clientX - r.left, t.clientY - r.top]; };
   el.addEventListener("touchstart", (e) => {
     cancel();
     if (e.touches.length !== 1) return;
     p0 = xy(e.touches[0]);
-    tm = setTimeout(() => { tm = null; const ll = m.unproject(p0); fire(ll.lng, ll.lat); }, 550);
+    held = false;
+    tm = setTimeout(() => { tm = null; held = true; const ll = m.unproject(p0); fire(ll.lng, ll.lat); }, 550);
   }, { passive: true });
   el.addEventListener("touchmove", (e) => { if (tm && Math.hypot(...xy(e.touches[0]).map((v, i) => v - p0[i])) > 10) cancel(); }, { passive: true });
-  el.addEventListener("touchend", cancel);
+  el.addEventListener("touchend", () => { cancel(); if (held) { HELD = Date.now(); held = false; } });
   el.addEventListener("touchcancel", cancel);
   m.on("contextmenu", (e) => { e.preventDefault(); cancel(); fire(e.lngLat.lng, e.lngLat.lat); });
 }
@@ -906,6 +936,7 @@ async function buildMap() {
   await new Promise((r) => m.on("load", r));
   m.addImage("pin-home", await pin("bus-stop", "#343a40"));
   m.addImage("pin-pt", await pin("home-variant", "#343a40"));
+  m.addImage("pin-cand", await pin("home-variant", "#1c7ed6"));
   m.addImage("pin-hosp", await pin("hospital-building", "#c92a2a"));
   for (const g of Object.keys(GROUP_COLOR)) m.addImage("pin-" + g, await pin("map-marker", GROUP_COLOR[g]));
   m.addImage("hosp", await icon("hospital-building", "#fff", "#e03131", 32));
@@ -951,18 +982,20 @@ async function buildMap() {
     paint: { "text-color": "#212529", "text-halo-color": "#fff", "text-halo-width": 1.8 } });
 
   for (const id of ["stops", "hosps", "stations", "poles", "ports"]) m.setLayoutProperty(id, "visibility", $("ly-" + id).checked ? "visible" : "none");
-  m.on("click", "hosps", (e) => openPopup(e.features[0].geometry.coordinates, hospPopup(hospOf(e.features[0].properties.id))));
+  m.on("click", "hosps", (e) => !justHeld() && openPopup(e.features[0].geometry.coordinates, hospPopup(hospOf(e.features[0].properties.id))));
   m.on("click", "stops", (e) => {
-    if (m.queryRenderedFeatures(e.point, { layers: ["hosps"] }).length) return;
+    if (justHeld() || m.queryRenderedFeatures(e.point, { layers: ["hosps"] }).length) return;
     const f = e.features[0];
     openPopup(f.geometry.coordinates, `<div class="pp"><div class="pp-kind" style="color:${STOP_C}">かわまるのバス停・地区2</div><div class="pp-name">${esc(f.properties.name)}</div>
       <button type="button" class="pp-btn go" data-s="${f.properties.id}">出発地にする</button></div>`);
   });
   const info = (layer, kind, color, src) => m.on("click", layer, (e) => {
-    if (m.queryRenderedFeatures(e.point, { layers: ["hosps", "stops"] }).length) return;
+    if (justHeld() || m.queryRenderedFeatures(e.point, { layers: ["hosps", "stops"] }).length) return;
     const f = e.features[0];
     openPopup(f.geometry.coordinates, `<div class="pp"><div class="pp-kind" style="color:${color}">${kind}</div><div class="pp-name">${esc(f.properties.name)}</div><div class="pp-src">${src}</div></div>`);
   });
+  m.addSource("cand", { type: "geojson", data: fc([]) });
+  m.addLayer({ id: "cand", type: "symbol", source: "cand", layout: { "icon-image": "pin-cand", "icon-anchor": "bottom", "icon-size": 0.85, "icon-allow-overlap": true } });
   pressHold(m, placePoint);
   info("poles", "路線バスの停留所（西武バス）", MODE.bus.c, "出典: 公共交通オープンデータセンター");
   info("ports", "シェアサイクルのポート（HELLO CYCLING）", MODE.cycle.c, "出典: 公共交通オープンデータセンター");
@@ -979,9 +1012,15 @@ async function buildMap() {
 //   出発は寺尾公民館まで歩いて 270m ほどの地点（ほかのバス停より 80m 以上近いので、乗るバス停は寺尾公民館のまま）
 const DEFAULT = { O: "291", pt: [139.51103, 35.88478], H: "1121101257900" };
 
+// addr.json（1e-5 度の差）→ 経度・緯度の配列
+function unpackAddr(a) {
+  const lon = new Float64Array(a.x.length), lat = new Float64Array(a.y.length);
+  for (let i = 0, x = 0, y = 0; i < a.x.length; i++) { x += a.x[i]; y += a.y[i]; lon[i] = x / 1e5; lat[i] = y / 1e5; }
+  return { n: a.n, i: a.i, c: a.c, h: a.h, lon, lat };
+}
 async function main() {
   const get = (p) => fetch(p).then((r) => r.ok ? r.json() : null);
-  const [base, rail, bus, bike, walk, spots, geom, foot] = await Promise.all(["base", "rail", "bus", "bike", "walk", "spots", "geom", "foot"].map((f) => get(`data/${f}.json${VER}`)));
+  const [base, rail, bus, bike, walk, spots, geom, foot, addr] = await Promise.all(["base", "rail", "bus", "bike", "walk", "spots", "geom", "foot", "addr"].map((f) => get(`data/${f}.json${VER}`)));
   Object.assign(S, { base, rail, bus, bike, walk, spots, geom });
   HOL = new Set(base.holidays);
   alt = new Alt({ base, rail, bus, bike, walk, spots });
@@ -989,7 +1028,8 @@ async function main() {
   worker = new Worker("risk.js" + VER);
   const wx = loadWeather().then(() => { renderScale(); if (!$("sec2").hidden && S.agg) { renderCal(); syncWhen(); } });
   S.foot = foot ? new FootNet.Foot(foot) : null;
-  S.O = DEFAULT.O; S.H = DEFAULT.H; S.pt = DEFAULT.pt;
+  S.addr = addr && unpackAddr(addr);
+  S.O = DEFAULT.O; S.H = DEFAULT.H; S.pt = DEFAULT.pt; S.ptName = addrOf(...DEFAULT.pt);
   if (!computeX()) { S.pt = null; S.useX = false; S.O = DEFAULT.O; }
   fillForm();
   $("from").onchange = () => setO($("from").value);
