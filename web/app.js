@@ -41,7 +41,8 @@ const KIND_ICON = { cafe: "coffee", fast_food: "hamburger", restaurant: "silverw
   park: "tree", community: "account-group", library: "library" };
 const GROUP_COLOR = { rest: "#a0522d", errand: "#2b8a3e", sit: "#1971c2" };
 
-const S = { O: "", H: "", date: null, T: null, pair: null, agg: null, wx: new Map(), wxAsof: {}, sel: "demand", tab: null, stay: 0, res: null };
+// O: 乗るかわまるのバス停。useX なら出発は地図で置いた地点 pt（[経度, 緯度]）で、O はそこから歩いていちばん近いバス停（xm m）
+const S = { O: "", H: "", pt: null, useX: false, xm: 0, xl: {}, date: null, T: null, pair: null, agg: null, wx: new Map(), wxAsof: {}, sel: "demand", tab: null, stay: 0, res: null };
 let alt, map, popup, worker;
 
 // ------------------------------------------------------------------ 日付
@@ -215,19 +216,79 @@ function computeRisk() {
 const stopName = (id) => (S.base.stops[id] || [id])[0];
 function fillForm() {
   const stops = Object.keys(S.base.stops).sort((a, b) => stopName(a).localeCompare(stopName(b), "ja"));
-  $("from").innerHTML = `<option value="">バス停をえらぶ</option>` + stops.map((s) => `<option value="${s}">${esc(stopName(s))}</option>`).join("");
+  $("from").innerHTML = `<option value="">バス停をえらぶ</option>` + (S.pt ? `<option value="x">${PT_NAME}</option>` : "") +
+    `<optgroup label="かわまるのバス停">` + stops.map((s) => `<option value="${s}">${esc(stopName(s))}</option>`).join("") + `</optgroup>`;
   const hs = S.base.hosp.slice().sort((a, b) => a.name.replace(/^医療法人\S*\s+/, "").localeCompare(b.name.replace(/^医療法人\S*\s+/, ""), "ja"));
   $("to").innerHTML = `<option value="">病院・診療所をえらぶ</option>` + hs.map((h) => `<option value="${h.id}">${esc(h.name)}</option>`).join("");
   syncForm();
 }
 function syncForm() {
-  $("from").value = S.O; $("to").value = S.H;
+  $("from").value = S.useX ? "x" : S.O; $("to").value = S.H;
   $("from").classList.toggle("empty", !S.O); $("to").classList.toggle("empty", !S.H);
   $("go1").disabled = !(S.O && S.H);
   const same = S.O && S.H && hospOf(S.H).acc[0][0] === S.O;
   $("go1").disabled = !(S.O && S.H) || same;
 }
-function setO(id) { S.O = id; reset(); }
+function setO(id) {
+  if (id === "x") { if (!S.pt || !computeX()) return syncForm(); }
+  else { S.O = id; S.useX = false; }
+  reset();
+}
+// ------------------------------------------------------------------ 地図で置いた地点（出発）
+const PT_NAME = "地図で選んだ地点";
+const okey = () => S.useX ? "x" : "s" + S.O;          // かわりの手段の出発の鍵
+const dmRoute = (T, solo) => alt.demand(S.O, S.H, T, solo, S.useX ? S.xm : null);   // かわまる（地点からなら、乗るバス停まで歩く）
+function inArea(lon, lat) {
+  const g = S.base.area, rings = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+  return rings.some((poly) => {
+    let c = false;
+    for (const ring of poly) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  });
+}
+// 地点から歩く道を計算して、乗るバス停（歩いていちばん近い）と、歩いて行ける駅・バス停・ポートを決める
+function computeX() {
+  if (!S.foot || !S.pt) return false;
+  const R = S.foot.from(S.pt[0], S.pt[1], 2600);
+  if (!R) return false;
+  let best = null;
+  for (const id of Object.keys(S.base.stops)) { const r = R.to("s" + id, pos("s" + id)); if (r && (!best || r.m < best.r.m)) best = { id, r }; }
+  if (!best) return false;
+  const near = { r: [], b: [], c: [] }, xl = { ["s" + best.id]: best.r };
+  S.rail.stations.forEach((_, i) => { const r = R.to("r" + i, pos("r" + i)); if (r && r.m <= 2000) { near.r.push([i, Math.round(r.m)]); xl["r" + i] = r; } });
+  // 路線バス: 系統ごとに、いちばん近いバス停（2km 以内）
+  const pm = new Map();
+  S.bus.poles.forEach((_, i) => { const r = R.to("b" + i, pos("b" + i)); if (r && r.m <= 2000) pm.set(i, r); });
+  const pick = new Set();
+  for (const pt of S.bus.patterns) { let b = null; for (const i of pt.poles) { const r = pm.get(i); if (r && (!b || r.m < b.m)) b = { i, m: r.m }; } if (b) pick.add(b.i); }
+  for (const i of pick) { near.b.push([i, Math.round(pm.get(i).m)]); xl["b" + i] = pm.get(i); }
+  // シェアサイクル: 近いポート 2 つ
+  S.bike.ports.map((_, i) => [i, R.to("c" + i, pos("c" + i))]).filter(([, r]) => r).sort((a, b) => a[1].m - b[1].m).slice(0, 2)
+    .forEach(([i, r]) => { near.c.push([i, Math.round(r.m)]); xl["c" + i] = r; });
+  alt.setX(near);
+  Object.assign(S, { O: best.id, xm: Math.round(best.r.m), xl, useX: true });
+  return true;
+}
+// 右クリック（PC）・長押し（スマホ）で置いた地点を出発に
+function placePoint(lon, lat) {
+  if (!inArea(lon, lat)) {
+    openPopup([lon, lat], `<div class="pp"><div class="pp-name">かわまる 地区2 の外です</div><div class="pp-row">地区2 の中に置いてください</div></div>`);
+    return;
+  }
+  const keep = S.pt;
+  S.pt = [lon, lat];
+  if (!computeX()) {
+    S.pt = keep;
+    openPopup([lon, lat], `<div class="pp"><div class="pp-name">近くに歩ける道が見つかりません</div></div>`);
+    return;
+  }
+  if (popup) popup.remove();
+  fillForm(); reset();
+  if (S.pick) closeMapView();
+}
 function setH(id) { S.H = id; reset(); }
 // 出発・目的地を変えたら、2 と 3 は出しなおし
 // 2・3 の中身を出す／まだなら「ここに〜が表示されます」を出す
@@ -252,7 +313,7 @@ async function search() {
   show(2, true); show(3, false); S.res = null;
   // 地図: かわまるで行く経路（時刻は仮に 10:00 着）
   const X = hospOf(S.H).acc[0][0];
-  S.sel = "demand"; S.preview = alt.demand(S.O, S.H, 10 * 3600, soloOf(S.O, X));
+  S.sel = "demand"; S.preview = dmRoute(10 * 3600, soloOf(S.O, X));
   renderSum();
   $("pair").innerHTML = `<span class="ic ic-bus-stop"></span><b>${esc(stopName(S.O))}</b><span class="ar">→</span><span class="ic ic-bus-stop"></span><b>${esc(stopName(X))}</b>`;
   drawRoute(); fitRoute();
@@ -341,11 +402,11 @@ function results() {
   const d = S.date, T = S.T, si = SLOTS.indexOf(T), wd = wdOf(d), hol = isHol(d);
   const cal = Alt.cal(wd, hol);
   const risk = predict(d, si);
-  const dm = alt.demand(S.O, S.H, T, S.pair.solo);
+  const dm = dmRoute(T, S.pair.solo);
   const opts = {
-    train: alt.train(S.O, S.H, T, cal.rail),
-    bus: alt.busRoute(S.O, S.H, T, cal.bus),
-    cycle: alt.cycle(S.O, S.H, T),
+    train: alt.train(okey(), S.H, T, cal.rail),
+    bus: alt.busRoute(okey(), S.H, T, cal.bus),
+    cycle: alt.cycle(okey(), S.H, T),
     early: early(d, si, risk),
   };
   S.res = { d, T, risk, dm, opts };
@@ -366,23 +427,24 @@ function early(d, si, risk) {
   if (!good.length) return { none: "flat", lo: Math.min(...c.map((x) => x.v)) };
   const sc = (x) => x.v + 0.10 * (SLOTS[si] - SLOTS[x.j]) / 3600;
   const pick = good.reduce((a, b) => sc(b) < sc(a) ? b : a);
-  const T2 = SLOTS[pick.j], dm = alt.demand(S.O, S.H, T2, S.pair.solo);
-  const dl = dm.steps[0].t1, stays = alt.stays(S.H, dl, S.T, wdOf(d), isHol(d));
+  const T2 = SLOTS[pick.j], dm = dmRoute(T2, S.pair.solo);
+  const dl = dm.steps.find((x) => x.type === "demand").t1, stays = alt.stays(S.H, dl, S.T, wdOf(d), isHol(d));
   return { T2, risk: pick.p, dm, dl, stays };
 }
 // 早めの便の経路（時間をつぶす場所 k 番目、なければ病院で待つ）
 function earlyRoute(o) {
-  const X = o.dm.steps[0].b, dmStep = o.dm.steps[0], sp = o.stays[S.stay];
+  const di = o.dm.steps.findIndex((x) => x.type === "demand"), pre = o.dm.steps.slice(0, di);   // pre: 地点から乗るバス停まで歩く
+  const dmStep = o.dm.steps[di], wk = o.dm.steps[di + 1], X = dmStep.b, sp = o.stays[S.stay];
   if (!sp) {
-    return { mode: "early", steps: [dmStep, { type: "walk", from: "s" + X, to: "h" + S.H, m: o.dm.steps[1].m, t0: o.dl, t1: o.dm.steps[1].t1 }, { type: "wait", t0: o.dm.steps[1].t1, t1: S.T }], leave: dmStep.t0, arrive: S.T };
+    return { mode: "early", steps: [...pre, dmStep, { type: "walk", from: "s" + X, to: "h" + S.H, m: wk.m, t0: o.dl, t1: wk.t1 }, { type: "wait", t0: wk.t1, t1: S.T }], leave: o.dm.leave, arrive: S.T };
   }
   const t1 = o.dl + ws(sp.m1), t2 = t1 + sp.stay, t3 = t2 + ws(sp.m2);
-  const steps = [dmStep,
+  const steps = [...pre, dmStep,
     { type: "walk", from: "s" + X, to: "p" + sp.j, m: sp.m1, t0: o.dl, t1 },
     { type: "stay", j: sp.j, t0: t1, t1: t2 },
     { type: "walk", from: "p" + sp.j, to: "h" + S.H, m: sp.m2, t0: t2, t1: t3 }];
   if (S.T - t3 >= 60) steps.push({ type: "wait", t0: t3, t1: S.T });
-  return { mode: "early", steps, leave: dmStep.t0, arrive: S.T };
+  return { mode: "early", steps, leave: o.dm.leave, arrive: S.T };
 }
 const mapBtn = () => `<button type="button" class="map-open" aria-label="経路を地図で確認"><span class="ic ic-map-search-outline"></span>地図</button>`;
 const riskBadge = (p, big) => { const l = LV[level(p.v)]; return `<span class="risk${big ? " big" : ""}" style="background:${l.c};color:${l.ink}">取れない率 <b>${pct(p.v)}</b></span><span class="risk-lv">${l.t}</span>`; };
@@ -432,7 +494,7 @@ function renderAlt() {
   if (o.none) {
     let extra = "";
     if ((k === "train") && (o.none === "from" || o.none === "to")) {
-      const n = alt.nearestStation(o.none === "from" ? S.O : S.H);
+      const n = alt.nearestStation(o.none === "from" ? (S.useX ? [S.pt[1], S.pt[0]] : S.O) : S.H);
       extra = `<p class="note">いちばん近い ${esc(S.rail.stations[n.i].name)} まで、まっすぐ ${km(n.d)}</p>`;
     }
     body.innerHTML = `<div class="none-card"><span class="ic ic-alert-circle-outline"></span><div><b>${NONE[k][o.none]}</b>${o.none === "flat" ? `<p class="note">3 時間前までで、いちばん低いのは ${pct(o.lo)}</p>` : ""}${extra}</div></div>`;
@@ -480,6 +542,7 @@ function shownRoute() {
 function placeName(k) {
   const i = k.slice(1);
   switch (k[0]) {
+    case "x": return PT_NAME;
     case "s": return stopName(i);
     case "h": return hospOf(i).name;
     case "r": return S.rail.stations[+i].name;
@@ -489,7 +552,7 @@ function placeName(k) {
   }
   return k;
 }
-const placeIcon = (k) => ({ s: "bus-stop", h: "hospital-building", r: "train", b: "bus", c: "bicycle", p: "map-marker" }[k[0]]);
+const placeIcon = (k) => ({ x: "home-variant", s: "bus-stop", h: "hospital-building", r: "train", b: "bus", c: "bicycle", p: "map-marker" }[k[0]]);
 function routeItems(R) {
   const items = [];
   const node = (key, x) => {
@@ -588,6 +651,7 @@ function decode(str) {
 function pos(k) {
   const i = k.slice(1);
   switch (k[0]) {
+    case "x": return S.pt;
     case "s": { const s = S.base.stops[i]; return [s[2], s[1]]; }
     case "h": { const h = hospOf(i); return [h.lon, h.lat]; }
     case "r": { const s = S.rail.stations[+i]; return [s.lon, s.lat]; }
@@ -597,6 +661,7 @@ function pos(k) {
   }
 }
 function walkLine(a, b) {
+  if (a === "x" && S.xl[b]) { const r = S.xl[b]; return r.pts || (r.pts = r.line()); }   // 地点からは画面の中で計算した道
   let w = S.walk[`${a}|${b}`], rev = false;
   if (!w) { w = S.walk[`${b}|${a}`]; rev = true; }
   let pts = w ? decode(w[0]) : [];
@@ -650,9 +715,11 @@ function drawRoute() {
       if (s.type === "bus") { at("b" + s.a, "pt-bus"); at("b" + s.b, "pt-bus"); }
       if (s.type === "bike") { at("c" + s.a, "pt-cycle"); at("c" + s.b, "pt-cycle"); }
       if (s.type === "demand" && s.b !== S.O) at("s" + s.b, "pt-demand");
+      if (s.type === "demand" && S.useX) at("s" + s.a, "pt-demand");
     }
   }
-  if (S.O) marks.push(pt(pos("s" + S.O), { icon: "pin-home", label: stopName(S.O) }));
+  if (S.useX) marks.push(pt(S.pt, { icon: "pin-pt", label: PT_NAME }));
+  else if (S.O) marks.push(pt(pos("s" + S.O), { icon: "pin-home", label: stopName(S.O) }));
   if (S.H) marks.push(pt(pos("h" + S.H), { icon: "pin-hosp", label: hospOf(S.H).name }));
   S.coords = F.flatMap((f) => f.geometry.coordinates).concat(marks.map((m) => m.geometry.coordinates));
   map.getSource("route").setData(fc(F));
@@ -792,7 +859,8 @@ function openMapView(pick) {
   S.pick = pick || null;
   $("mapwrap").classList.add("open");
   $("mapwrap").classList.toggle("picking", !!S.pick);
-  $("map-ttl").textContent = S.pick === "O" ? "出発のバス停をえらぶ" : S.pick === "H" ? "病院をえらぶ" : "経路の地図";
+  $("mapwrap").classList.toggle("pick-o", S.pick === "O");
+  $("map-ttl").textContent = S.pick === "O" ? "出発地をえらぶ" : S.pick === "H" ? "病院をえらぶ" : "経路の地図";
   document.body.classList.add("map-open-body");
   closePop();
   history.pushState({ mapView: 1 }, "");   // 戻るボタンで閉じられるように
@@ -802,7 +870,7 @@ function openMapView(pick) {
   if (S.pick) fitArea(); else fitRoute();
 }
 function hideMapView() {
-  $("mapwrap").classList.remove("open", "picking");
+  $("mapwrap").classList.remove("open", "picking", "pick-o");
   document.body.classList.remove("map-open-body");
   if (popup) popup.remove();
   if (S.pick && map) for (const id of ["stops", "hosps", "stations", "poles", "ports"]) map.setLayoutProperty(id, "visibility", $("ly-" + id).checked ? "visible" : "none");
@@ -810,13 +878,34 @@ function hideMapView() {
 }
 function closeMapView() { if (history.state && history.state.mapView) history.back(); else hideMapView(); }
 
+// PC は右クリック、スマホは長押し（MapLibre に長押しはないので、指が 0.55 秒動かなければ）。Android は長押しで contextmenu も来るので 1 回にまとめる
+function pressHold(m, fn) {
+  const el = m.getCanvasContainer();
+  let tm = null, p0 = null, last = 0;
+  const cancel = () => { clearTimeout(tm); tm = null; };
+  const fire = (lng, lat) => { if (Date.now() - last < 1000) return; last = Date.now(); fn(lng, lat); };
+  const xy = (t) => { const r = el.getBoundingClientRect(); return [t.clientX - r.left, t.clientY - r.top]; };
+  el.addEventListener("touchstart", (e) => {
+    cancel();
+    if (e.touches.length !== 1) return;
+    p0 = xy(e.touches[0]);
+    tm = setTimeout(() => { tm = null; const ll = m.unproject(p0); fire(ll.lng, ll.lat); }, 550);
+  }, { passive: true });
+  el.addEventListener("touchmove", (e) => { if (tm && Math.hypot(...xy(e.touches[0]).map((v, i) => v - p0[i])) > 10) cancel(); }, { passive: true });
+  el.addEventListener("touchend", cancel);
+  el.addEventListener("touchcancel", cancel);
+  m.on("contextmenu", (e) => { e.preventDefault(); cancel(); fire(e.lngLat.lng, e.lngLat.lat); });
+}
+
 async function buildMap() {
   const m = new maplibregl.Map({ container: "map", style: await baseStyle(), center: [139.49, 35.89], zoom: 12.5, attributionControl: false });
   m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+  m.dragRotate.disable(); m.touchZoomRotate.disableRotation();   // 右ボタンは出発地点を置くのに使う（回転はしない）
   m.addControl(new maplibregl.AttributionControl({ customAttribution:
     `データ: <a href="https://ckan.odpt.org/" target="_blank" rel="noopener">公共交通オープンデータセンター</a>・医療情報ネット・気象庁・Open-Meteo ほか／<a href="about.html">出典の詳細</a>` }), "bottom-right");
   await new Promise((r) => m.on("load", r));
   m.addImage("pin-home", await pin("bus-stop", "#343a40"));
+  m.addImage("pin-pt", await pin("home-variant", "#343a40"));
   m.addImage("pin-hosp", await pin("hospital-building", "#c92a2a"));
   for (const g of Object.keys(GROUP_COLOR)) m.addImage("pin-" + g, await pin("map-marker", GROUP_COLOR[g]));
   m.addImage("hosp", await icon("hospital-building", "#fff", "#e03131", 32));
@@ -874,6 +963,7 @@ async function buildMap() {
     const f = e.features[0];
     openPopup(f.geometry.coordinates, `<div class="pp"><div class="pp-kind" style="color:${color}">${kind}</div><div class="pp-name">${esc(f.properties.name)}</div><div class="pp-src">${src}</div></div>`);
   });
+  pressHold(m, placePoint);
   info("poles", "路線バスの停留所（西武バス）", MODE.bus.c, "出典: 公共交通オープンデータセンター");
   info("ports", "シェアサイクルのポート（HELLO CYCLING）", MODE.cycle.c, "出典: 公共交通オープンデータセンター");
   for (const l of ["hosps", "stops", "poles", "ports"]) {
@@ -886,18 +976,21 @@ async function buildMap() {
 // ------------------------------------------------------------------ はじめに入れておく条件
 // 寺尾公民館 → 山田整形外科医院（上福岡駅のそば）。実績で多い行き先で、平日 10:00 着は取れない率が高い。
 //   電車（新河岸駅まで 1.4km 歩く）・路線バス・シェアサイクルのどれもが出る
-const DEFAULT = { O: "291", H: "1121101257900" };
+//   出発は寺尾公民館まで歩いて 270m ほどの地点（ほかのバス停より 80m 以上近いので、乗るバス停は寺尾公民館のまま）
+const DEFAULT = { O: "291", pt: [139.51103, 35.88478], H: "1121101257900" };
 
 async function main() {
   const get = (p) => fetch(p).then((r) => r.ok ? r.json() : null);
-  const [base, rail, bus, bike, walk, spots, geom] = await Promise.all(["base", "rail", "bus", "bike", "walk", "spots", "geom"].map((f) => get(`data/${f}.json${VER}`)));
+  const [base, rail, bus, bike, walk, spots, geom, foot] = await Promise.all(["base", "rail", "bus", "bike", "walk", "spots", "geom", "foot"].map((f) => get(`data/${f}.json${VER}`)));
   Object.assign(S, { base, rail, bus, bike, walk, spots, geom });
   HOL = new Set(base.holidays);
   alt = new Alt({ base, rail, bus, bike, walk, spots });
   S.dist = new Engine.District({ districts: { 2: { stops: base.order, drive: base.drive } }, service: base.service }, "2");
   worker = new Worker("risk.js" + VER);
   const wx = loadWeather().then(() => { renderScale(); if (!$("sec2").hidden && S.agg) { renderCal(); syncWhen(); } });
-  S.O = DEFAULT.O; S.H = DEFAULT.H;
+  S.foot = foot ? new FootNet.Foot(foot) : null;
+  S.O = DEFAULT.O; S.H = DEFAULT.H; S.pt = DEFAULT.pt;
+  if (!computeX()) { S.pt = null; S.useX = false; S.O = DEFAULT.O; }
   fillForm();
   $("from").onchange = () => setO($("from").value);
   $("to").onchange = () => setH($("to").value);

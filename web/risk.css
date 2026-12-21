@@ -125,3 +125,18 @@ button.tb:hover { outline: 2px solid #868e96; }
   .fld-map { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 38px; border: 1.5px solid var(--brand); border-radius: 8px; background: #fff; color: var(--brand-dark); padding: 0; }
   .fld-map .ic { width: 22px; height: 22px; }
 }
+
+/* 地図で出発地点を置く: PC は右クリック、スマホは長押し（「出発地をえらぶ」の地図でだけ案内を出す） */
+#map { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.ic-mouse-right-click-outline { --m: url(icons/mouse-right-click-outline.svg); }
+.ic-gesture-tap-hold { --m: url(icons/gesture-tap-hold.svg); }
+.map-hint { position: absolute; z-index: 2; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 14px 6px 10px; border-radius: 99px;
+  background: rgba(33,37,41,.82); color: #fff; font-size: 12.5px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.map-hint .ic { width: 18px; height: 18px; }
+.map-hint .sp { display: none; }
+@media (max-width: 900px) {
+  .map-hint { display: none; }
+  .mapwrap.open.pick-o .map-hint { display: flex; top: 58px; }
+  .map-hint .pc { display: none; } .map-hint .sp { display: inline; } .map-hint .ic.sp { display: inline-block; }
+  .mapwrap.open.picking .legend { display: none; }
+}

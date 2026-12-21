@@ -87,12 +87,15 @@
       }
     }
     wm(a, b) { const w = this.walk[`${a}|${b}`]; return w ? w[1] : null; }
+    // 地図で置いた地点（"x"）から歩いて行ける駅・バス停・ポート（画面の中で計算したもの）を入れる。near = {r: [[番号, m]], b: [...], c: [...]}
+    setX(near) { for (const k of ["r", "b", "c"]) { const L = (near[k] || []).slice().sort((x, y) => x[1] - y[1]); if (L.length) this.near[k].set("x", L); else this.near[k].delete("x"); } }
     // その日の時刻表の種類（電車 W/H、バス W/S/H）
     static cal(wd, hol) { return { rail: hol || wd >= 5 ? "H" : "W", bus: hol || wd === 6 ? "H" : wd === 5 ? "S" : "W" }; }
 
     // いちばん近い駅・バス停・ポート（2km を超えるかどうかを出すため。まっすぐの距離）
+    //   id: 病院・停留所の番号、または [緯度, 経度]（地図で置いた地点）
     nearestStation(id) {
-      const H = this.hosp.get(id) || null, p = H ? [H.lat, H.lon] : (() => { const s = this.base.stops[id]; return [s[1], s[2]]; })();
+      const H = this.hosp.get(id) || null, p = Array.isArray(id) ? id : H ? [H.lat, H.lon] : (() => { const s = this.base.stops[id]; return [s[1], s[2]]; })();
       let best = null;
       this.rail.stations.forEach((s, i) => { const d = hav(p, [s.lat, s.lon]); if (!best || d < best.d) best = { i, d }; });
       return best;
@@ -100,8 +103,9 @@
 
     // ------------------------------------------------------------ 電車（駅まで歩き → 電車（乗り換えあり）→ 歩き）
     // 着く時刻の締め切りから逆にたどる（Connection Scan の逆向き）
-    train(O, H, T, cal) {
-      const fromO = this.near.r.get("s" + O) || [], toH = this.near.r.get("h" + H) || [];
+    //   org: 出発の鍵（"s<停留所>" または地図で置いた地点 "x"）
+    train(org, H, T, cal) {
+      const fromO = this.near.r.get(org) || [], toH = this.near.r.get("h" + H) || [];
       if (!fromO.length || !toH.length) return { none: !fromO.length ? "from" : "to" };
       const n = this.rail.stations.length, SAME = this.rail.transfer.same;
       const Larr = new Array(n).fill(-Infinity), ptr = new Array(n).fill(null), exitWalk = new Array(n).fill(null);
@@ -123,7 +127,7 @@
         if (!best || leave > best.leave || (leave === best.leave && m < best.m)) best = { i, m, leave };
       }
       if (!best) return { none: "time" };
-      const steps = [{ type: "walk", from: "s" + O, to: "r" + best.i, m: best.m, t0: best.leave, t1: best.leave + ws(best.m) }];
+      const steps = [{ type: "walk", from: org, to: "r" + best.i, m: best.m, t0: best.leave, t1: best.leave + ws(best.m) }];
       let a = best.i;
       for (let guard = 0; guard < 4; guard++) {
         const p = ptr[a], tr = trains[p.k], ex = ok.get(p.k);
@@ -143,8 +147,8 @@
     }
 
     // ------------------------------------------------------------ 路線バス（西武バス。乗り換えなし）
-    busRoute(O, H, T, cal) {
-      const fromO = new Map(this.near.b.get("s" + O) || []), toH = new Map(this.near.b.get("h" + H) || []);
+    busRoute(org, H, T, cal) {
+      const fromO = new Map(this.near.b.get(org) || []), toH = new Map(this.near.b.get("h" + H) || []);
       if (!fromO.size || !toH.size) return { none: !fromO.size ? "from" : "to" };
       let best = null;
       this.bus.patterns.forEach((pt, k) => {
@@ -168,15 +172,15 @@
       if (!best) return { none: "time" };
       const pt = this.bus.patterns[best.k], A = pt.poles[best.ia], B = pt.poles[best.ib];
       return this.pack("bus", [
-        { type: "walk", from: "s" + O, to: "b" + A, m: best.ma, t0: best.leave, t1: best.leave + ws(best.ma) },
+        { type: "walk", from: org, to: "b" + A, m: best.ma, t0: best.leave, t1: best.leave + ws(best.ma) },
         { type: "bus", k: best.k, ia: best.ia, ib: best.ib, a: A, b: B, t0: best.t0, t1: best.t1, name: pt.name, dest: pt.to, stops: best.ib - best.ia },
         { type: "walk", from: "b" + B, to: "h" + H, m: best.mb, t0: best.t1, t1: best.t1 + ws(best.mb) },
       ], T);
     }
 
     // ------------------------------------------------------------ シェアサイクル（HELLO CYCLING。ポートからポートへ）
-    cycle(O, H, T) {
-      const A = this.near.c.get("s" + O) || [], B = this.near.c.get("h" + H) || [];
+    cycle(org, H, T) {
+      const A = this.near.c.get(org) || [], B = this.near.c.get("h" + H) || [];
       let best = null;
       for (const [a, ma] of A) for (const [b, mb] of B) {
         if (a === b) continue;
@@ -189,7 +193,7 @@
       const t0 = T - best.tot;
       const t1 = t0 + ws(best.ma), t2 = t1 + RENT + best.r[2] + BACK;
       return this.pack("cycle", [
-        { type: "walk", from: "s" + O, to: "c" + best.a, m: best.ma, t0, t1 },
+        { type: "walk", from: org, to: "c" + best.a, m: best.ma, t0, t1 },
         { type: "bike", a: best.a, b: best.b, m: best.r[1], t0: t1, t1: t2, ride: best.r[2] },
         { type: "walk", from: "c" + best.b, to: "h" + H, m: best.mb, t0: t2, t1: T },
       ], T);
@@ -197,13 +201,16 @@
 
     // ------------------------------------------------------------ かわまる（いちばん近い停留所で降りて歩く）
     // solo: 1 人で乗ったときの、乗ってから降りるまで（乗せる時間＋走る時間）
-    demand(O, H, T, solo) {
+    //   pre: 地図で置いた地点から乗るバス停まで歩く m（なければ null）
+    demand(O, H, T, solo, pre) {
       const Hh = this.hosp.get(H), X = Hh.acc[0][0], m = this.wm("s" + X, "h" + H) ?? Hh.acc[0][1];
       const dl = T - ws(m), tp = dl - solo;
-      return this.pack("demand", [
+      const steps = [
         { type: "demand", a: O, b: X, t0: tp, t1: dl },
         { type: "walk", from: "s" + X, to: "h" + H, m, t0: dl, t1: T },
-      ], T);
+      ];
+      if (pre != null) steps.unshift({ type: "walk", from: "x", to: "s" + O, m: pre, t0: tp - ws(pre), t1: tp });
+      return this.pack("demand", steps, T);
     }
     // 病院のいちばん近い停留所で dl に降りて、appt までに病院へ。あいだの時間を過ごせる場所（種類ごとにいちばん近いもの）
     stays(H, dl, appt, wd, hol) {

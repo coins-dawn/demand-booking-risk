@@ -78,6 +78,7 @@
   <main class="mapwrap" id="mapwrap">
     <div class="map-bar"><b><span class="ic ic-map-search-outline"></span><span id="map-ttl">経路の地図</span></b><button type="button" id="map-close" aria-label="地図を閉じる"><span class="ic ic-close"></span>閉じる</button></div>
     <div id="map"></div>
+    <div class="map-hint"><span class="ic ic-mouse-right-click-outline pc"></span><span class="ic ic-gesture-tap-hold sp"></span><span class="pc">右クリックで出発地点を置く</span><span class="sp">バス停を押すか、長押しで出発地点を置く</span></div>
     <div class="layers" id="layers">
       <div class="layers-ttl"><span class="ic ic-layers-outline"></span>表示</div>
       <label><input type="checkbox" id="ly-stops" checked>かわまるのバス停</label>
@@ -91,6 +92,7 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="engine.js?v=dev"></script>
+<script src="foot.js?v=dev"></script>
 <script src="alt.js?v=dev"></script>
 <script src="app.js?v=dev"></script>
 </body>

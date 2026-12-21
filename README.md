@@ -29,6 +29,7 @@ python3 scripts/build_base.py   # base.json（停留所・車の所要時間・�
 python3 scripts/build_rail.py   # rail.json（駅・列車の時刻・線路の形）
 python3 scripts/build_bus.py    # bus.json（西武バスの停留所・系統・時刻）
 python3 scripts/build_walk.py   # walk.json・bike.json・spots.json、bus.json に走る道の形を足す
+python3.9 scripts/build_foot.py # foot.json（歩ける道のグラフ。地図で置いた地点からの道を画面の中で計算する。osmium の Python 版が要る）
 ```
 
 `build_walk.py` は OSRM を 3 つ使います（車 :5055、徒歩 :5056、自転車 :5057）。
@@ -62,6 +63,7 @@ osmium export -O -f geojsonseq -o /var/tmp/osm-rail/rail.geojsonseq rail.pbf
 - **Open-Meteo**（<https://open-meteo.com/>）アンサンブル予報 … CC BY 4.0
 - **e-Stat** 国勢調査 2020 小地域境界データ（地区の範囲を作るのに使用）
 - **OpenStreetMap** contributors（ODbL）… 道路・線路・場所、OSRM の経路計算
+  - `web/data/foot.json` は OpenStreetMap の道から作ったデータベースなので、**ODbL 1.0** で提供します
 - **OpenFreeMap**（背景地図）、**Material Design Icons**（Iconify 経由、Apache License 2.0）
 
 出典・ライセンスの詳しい表示は、画面の「このサービスについて」（`web/about.html`）にあります。
